@@ -1,0 +1,12 @@
+/* TvBoxEight: evidenzia l'elemento selezionato col telecomando, visibile dal divano. */
+.salotto-focus {
+  outline: 6px solid #ffb224 !important;
+  outline-offset: 4px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 0 0 10px rgba(0, 0, 0, .55) !important;
+}
+
+/* Cursore grande per l'air mouse (visibile a 3 metri). */
+html, body, a, button, input, [role="button"] {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><path d='M4 2 L4 40 L14 30 L21 46 L28 43 L21 27 L36 27 Z' fill='white' stroke='black' stroke-width='3'/></svg>") 4 2, auto !important;
+}

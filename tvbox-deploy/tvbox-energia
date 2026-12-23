@@ -1,0 +1,224 @@
+#!/usr/bin/python3
+"""TvBoxEight: sospende il mini PC quando non si usa (serve root).
+
+  tvbox-energia controlla    mostra cosa supporta il mini PC, non cambia nulla
+  tvbox-energia prova        si sospende e si risveglia da solo dopo un minuto
+  tvbox-energia attiva       accende la sospensione automatica (solo dopo una prova riuscita)
+  tvbox-energia disattiva    la spegne
+  tvbox-energia servizio     usato da systemd
+
+Si risveglia con il telecomando, con l'app del telefono (Wake-on-LAN, solo via cavo) e di notte
+per gli aggiornamenti.
+"""
+import glob
+import os
+import select
+import struct
+import subprocess
+import sys
+import time
+
+FLAG = "/etc/tvboxeight/sospensione"
+PROVEN = "/var/lib/tvboxeight/sospensione-provata"
+IDLE = 30 * 60          # senza telecomando né audio
+IDLE_TV_OFF = 5 * 60    # se la TV risulta spenta o scollegata
+GRACE = 5 * 60          # dopo un risveglio, tempo per fare qualcosa
+JOBS = ["tvbox-notte", "apt-daily", "apt-daily-upgrade"]
+EVENT = struct.Struct("llHHi")
+EV_KEY, EV_REL = 1, 2
+REMOTE = ("1915", "1025")  # dongle dell'air mouse
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def write(path, text):
+    try:
+        with open(path, "w") as f:
+            f.write(text)
+        return True
+    except OSError:
+        return False
+
+
+def slept():
+    """Secondi totali passati in sospensione dall'accensione."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME) - time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
+def wired():
+    return [os.path.basename(p) for p in glob.glob("/sys/class/net/*")
+            if os.path.exists(p + "/device") and not os.path.exists(p + "/wireless")]
+
+
+def allow_wakeup():
+    for name in wired():
+        subprocess.run(["ethtool", "-s", name, "wol", "g"], capture_output=True)
+    for dev in glob.glob("/sys/bus/usb/devices/*"):
+        if (read(dev + "/idVendor"), read(dev + "/idProduct")) != REMOTE:
+            continue
+        path = os.path.realpath(dev)  # il dongle e tutto ciò a cui è attaccato, fino al controller
+        while path.startswith("/sys/devices/"):
+            if os.path.exists(path + "/power/wakeup"):
+                write(path + "/power/wakeup", "enabled")
+            path = os.path.dirname(path)
+
+
+class Activity:
+    """Tasti e movimenti veri: il tremolio dell'air mouse appoggiato non conta."""
+
+    def __init__(self):
+        self.last = time.monotonic()
+        self.woke = self.last - GRACE  # ultimo risveglio
+        self.files = {}
+        self.moved, self.since = 0, 0.0
+
+    def rescan(self):
+        now = set(glob.glob("/dev/input/event*"))
+        for p in set(self.files) - now:
+            os.close(self.files.pop(p))
+        for p in now - set(self.files):
+            try:
+                self.files[p] = os.open(p, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                pass
+
+    def feed(self, data, now):
+        for _, _, kind, _, value in EVENT.iter_unpack(data[:len(data) // EVENT.size * EVENT.size]):
+            if kind == EV_KEY and value:
+                self.last = now
+            elif kind == EV_REL:
+                if now - self.since > 2:
+                    self.moved, self.since = 0, now
+                self.moved += abs(value)
+                if self.moved > 150:
+                    self.last = now
+
+    def wait(self, seconds):
+        end = time.monotonic() + seconds
+        while (left := end - time.monotonic()) > 0:
+            for fd in select.select(list(self.files.values()), [], [], left)[0]:
+                try:
+                    self.feed(os.read(fd, EVENT.size * 64), time.monotonic())
+                except OSError:  # dispositivo scollegato
+                    for p in [p for p, f in self.files.items() if f == fd]:
+                        os.close(self.files.pop(p))
+
+
+def sound():
+    return any(read(p).startswith("state: RUNNING") for p in glob.glob("/proc/asound/card*/pcm*p/sub*/status"))
+
+
+def ssh_open(tables=("/proc/net/tcp", "/proc/net/tcp6")):
+    for t in tables:
+        for line in read(t).splitlines()[1:]:
+            f = line.split()
+            if f[1].endswith(":0016") and f[3] == "01":
+                return True
+    return False
+
+
+def working():
+    r = subprocess.run(["systemctl", "is-active", *JOBS], capture_output=True, text=True)
+    return any(s in ("active", "activating", "reloading") for s in r.stdout.split())
+
+
+def tv_on():
+    states = [read(p) for p in glob.glob("/sys/class/drm/card*-*/status")]
+    return not states or "connected" in states
+
+
+def must_sleep(idle, awake, tv, busy):
+    """idle, awake: secondi dall'ultimo uso e dall'ultimo risveglio."""
+    return not busy and awake >= GRACE and idle >= (IDLE if tv else IDLE_TV_OFF)
+
+
+def suspend():
+    """True se il mini PC si è davvero sospeso."""
+    before = slept()
+    subprocess.run(["systemctl", "suspend"], capture_output=True)
+    for _ in range(20):
+        time.sleep(1)
+        if slept() - before > 1:
+            return True
+    return False
+
+
+def service():
+    act, seen = Activity(), slept()
+    allow_wakeup()
+    while True:
+        act.rescan()
+        act.wait(30)
+        now = time.monotonic()
+        if slept() - seen > 1:  # appena risvegliato, da chiunque
+            seen, act.woke = slept(), now
+            allow_wakeup()
+        if sound():
+            act.last = now
+        if not os.path.exists(FLAG) or not must_sleep(now - act.last, now - act.woke, tv_on(), ssh_open() or working()):
+            continue
+        print("Nessun uso: riposo.", flush=True)
+        if not suspend():
+            print("Sospensione non riuscita, riprovo più tardi.", flush=True)
+            act.last = time.monotonic()
+
+
+def check():
+    print("Sospensione supportata:", read("/sys/power/mem_sleep") or read("/sys/power/state") or "no")
+    for name in wired():
+        out = subprocess.run(["ethtool", name], capture_output=True, text=True).stdout
+        print(name, read(f"/sys/class/net/{name}/address"),
+              *[x.strip() for x in out.splitlines() if "Wake-on" in x], sep=" | ")
+    for dev in glob.glob("/sys/bus/usb/devices/*"):
+        if read(dev + "/idVendor"):
+            print("USB", read(dev + "/product") or os.path.basename(dev), "| risveglio:", read(dev + "/power/wakeup") or "non possibile")
+    print("TV collegata:", tv_on(), "| audio:", sound(), "| SSH aperto:", ssh_open())
+    print("Provata:", os.path.exists(PROVEN), "| automatica:", os.path.exists(FLAG))
+
+
+def trial():
+    allow_wakeup()
+    alarm = "/sys/class/rtc/rtc0/wakealarm"
+    write(alarm, "0")
+    if not write(alarm, str(int(read("/sys/class/rtc/rtc0/since_epoch") or 0) + 60)):
+        sys.exit("L'orologio non può risvegliare il mini PC: prova annullata.")
+    before = slept()
+    if not suspend():
+        sys.exit("Il mini PC non si è sospeso.")
+    os.makedirs(os.path.dirname(PROVEN), exist_ok=True)
+    write(PROVEN, "si\n")
+    print(f"Riuscita: sospeso per {slept() - before:.0f} secondi e risvegliato.")
+
+
+def main():
+    op = sys.argv[1] if len(sys.argv) == 2 else ""
+    if op not in ("controlla", "prova", "attiva", "disattiva", "servizio"):
+        sys.exit(__doc__)
+    if os.geteuid() != 0:
+        sys.exit("Serve sudo.")
+    if op == "controlla":
+        check()
+    elif op == "prova":
+        trial()
+    elif op == "attiva":
+        if not os.path.exists(PROVEN):
+            sys.exit("Prima serve una prova riuscita: tvbox-energia prova")
+        os.makedirs(os.path.dirname(FLAG), exist_ok=True)
+        write(FLAG, "si\n")
+        print("Sospensione automatica attiva.")
+    elif op == "disattiva":
+        if os.path.exists(FLAG):
+            os.unlink(FLAG)
+        print("Sospensione automatica spenta.")
+    else:
+        service()
+
+
+if __name__ == "__main__":
+    main()

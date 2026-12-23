@@ -1,0 +1,61 @@
+/* Salotto — YouTube leggibile dal divano (lo zoom generale lo fa background.js). */
+
+/* Niente Shorts: scaffali, miniature, voce nel menu laterale, risultati di ricerca */
+ytd-rich-shelf-renderer[is-shorts],
+ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+ytd-reel-shelf-renderer,
+grid-shelf-view-model:has(a[href^="/shorts"]),
+ytd-rich-item-renderer:has(a[href^="/shorts"]),
+ytd-video-renderer:has(a[href^="/shorts"]),
+ytd-guide-entry-renderer:has(a[title="Shorts"]),
+ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+yt-tab-shape[tab-title="Shorts"] {
+  display: none !important;
+}
+
+/* Pubblicità grafica (quella video la salta youtube.js) */
+ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-banner-promo-renderer,
+ytd-rich-item-renderer:has(ytd-ad-slot-renderer), ytd-rich-section-renderer:has(ytd-statement-banner-renderer),
+#masthead-ad, #player-ads, .ytp-ad-overlay-container, .ytp-ad-image-overlay,
+ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"] {
+  display: none !important;
+}
+
+/* Home: niente anteprime animate al passaggio del cursore (costano CPU) */
+ytd-video-preview, #video-preview, #inline-preview-player { display: none !important; }
+
+/* Pagina del video leggera: niente colonna "altri video", commenti, schermate finali.
+   Nascosti = non disegnati, e i commenti non vengono nemmeno caricati.
+   Dal menu "Altri video" (classe salotto-extra) tornano visibili. */
+html:not(.salotto-extra) ytd-watch-flexy #secondary,
+html:not(.salotto-extra) ytd-watch-flexy #comments,
+html:not(.salotto-extra) ytd-watch-flexy #related,
+html:not(.salotto-extra) ytd-watch-flexy ytd-merch-shelf-renderer,
+html:not(.salotto-extra) .ytp-ce-element,
+html:not(.salotto-extra) .ytp-endscreen-content {
+  display: none !important;
+}
+
+/* Modalità cinema a tutta altezza: il video riempie lo schermo sotto la barra */
+ytd-watch-flexy[theater] #full-bleed-container,
+ytd-watch-flexy[full-bleed-player] #full-bleed-container {
+  height: calc(100vh - 56px) !important;
+  max-height: calc(100vh - 56px) !important;
+}
+
+/* Titoli e metadati più grandi */
+#video-title, .yt-lockup-metadata-view-model__title, h3.title {
+  font-size: 1.9rem !important;
+  line-height: 2.5rem !important;
+  max-height: 5rem !important;
+}
+#metadata-line, #channel-name, .yt-content-metadata-view-model__metadata-text {
+  font-size: 1.5rem !important;
+}
+
+/* Titolo del video in riproduzione */
+ytd-watch-metadata h1 { font-size: 2.6rem !important; line-height: 3.2rem !important; }
+
+/* Controlli del player più leggibili */
+.ytp-time-display, .ytp-chapter-title { font-size: 20px !important; }
+.ytp-tooltip-text { font-size: 22px !important; }

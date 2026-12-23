@@ -1,0 +1,102 @@
+{
+  "manifest_version": 3,
+  "name": "TvBoxEight",
+  "version": "1.8.0",
+  "description": "Rende YouTube e il web usabili con un telecomando air-mouse sulla TV; rimuove i Reel di Instagram.",
+  "permissions": [
+    "storage",
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "back": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Telecomando: Indietro"
+    },
+    "home": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "Telecomando: Home"
+    },
+    "menu": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Telecomando: Menu TvBoxEight"
+    }
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "redirects",
+        "enabled": true,
+        "path": "rules/redirects.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://www.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "youtube/codec-main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "common/ui.js",
+        "common/remote.js"
+      ],
+      "css": [
+        "common/overlay.css"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "common/ui.js",
+        "common/remote.js",
+        "youtube/youtube.js"
+      ],
+      "css": [
+        "youtube/youtube.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "common/ui.js",
+        "common/remote.js",
+        "instagram/instagram.js"
+      ],
+      "css": [
+        "instagram/instagram.css"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

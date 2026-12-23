@@ -1,0 +1,140 @@
+#!/usr/bin/python3
+"""TvBoxEight: aggiorna i programmi del mini PC dalle versioni pubblicate su GitHub (serve root).
+
+Il pacchetto si installa solo se è firmato con la chiave in /etc/tvboxeight/firmatari e se la
+versione, scritta dentro il pacchetto firmato, è più nuova. Se dopo l'installazione qualcosa non
+risponde, si torna alla versione precedente e quella difettosa non si riprova.
+"""
+import fcntl
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+
+REPO = "baleight/TvBoxEight"
+API = f"https://api.github.com/repos/{REPO}/releases/latest"
+DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
+PACK = "TvBoxEight-minipc.tar.gz"
+SIGNERS = "/etc/tvboxeight/firmatari"
+STATE = "/var/lib/tvboxeight"
+VERSIONS = "/opt/tvboxeight/versioni"
+MAX_BYTES = 50 << 20
+
+
+def number(v):
+    m = re.fullmatch(r"(\d{1,3})\.(\d{1,2})\.(\d{1,2})", v or "")
+    return tuple(map(int, m.groups())) if m else None
+
+
+def read(name):
+    try:
+        with open(os.path.join(STATE, name), encoding="utf-8") as f:
+            return f.read().split()
+    except FileNotFoundError:
+        return []
+
+
+def get(url, limit):
+    req = urllib.request.Request(url, headers={"User-Agent": "TvBoxEight"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("file troppo grande")
+    return data
+
+
+def latest(current, bad):
+    """(versione, indirizzi) se c'è qualcosa di nuovo, altrimenti None."""
+    try:
+        r = json.loads(get(API, 1 << 20))
+    except urllib.error.HTTPError as ex:
+        if ex.code == 404:
+            return None  # ancora nessuna versione pubblicata
+        raise
+    version = r.get("tag_name", "").removeprefix("v")
+    if r.get("draft") or r.get("prerelease") or not number(version) or version in bad:
+        return None
+    if number(version) <= (number(current) or (0, 0, 0)):
+        return None
+    urls = {a["name"]: a["browser_download_url"] for a in r.get("assets", [])}
+    pack, sig = urls.get(PACK, ""), urls.get(PACK + ".sig", "")
+    if not (pack.startswith(DOWNLOADS) and sig.startswith(DOWNLOADS)):
+        return None
+    return version, pack, sig
+
+
+def verify(pack, sig):
+    with open(pack, "rb") as f:
+        r = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", SIGNERS, "-I", "tvboxeight",
+                            "-n", "tvboxeight-minipc", "-s", sig], stdin=f, capture_output=True)
+    if r.returncode != 0:
+        raise ValueError("firma non valida: aggiornamento rifiutato")
+
+
+def unpack(pack, version, tmp):
+    out = os.path.join(tmp, "nuova")
+    with tarfile.open(pack) as t:
+        t.extractall(out, filter="data")
+    with open(os.path.join(out, "VERSION"), encoding="utf-8") as f:
+        if f.read().strip() != version:
+            raise ValueError("la versione nel pacchetto non è quella annunciata")
+    return out
+
+
+def install(folder):
+    return subprocess.run(["sh", os.path.join(folder, "tvbox-deploy/installa.sh")]).returncode == 0
+
+
+def clean(keep):
+    for name in os.listdir(VERSIONS):
+        if name not in keep:
+            shutil.rmtree(os.path.join(VERSIONS, name), ignore_errors=True)
+
+
+def main():
+    os.makedirs(STATE, exist_ok=True)
+    lock = open(os.path.join(STATE, "blocco"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("Un aggiornamento è già in corso.")
+        return 0
+    current = (read("versione") or [""])[0]
+    new = latest(current, read("scartate"))
+    if not new:
+        print(f"Nessun aggiornamento (installata: {current or 'sconosciuta'}).")
+        return 0
+    version, pack_url, sig_url = new
+    print(f"Aggiorno {current} -> {version}", flush=True)
+    with tempfile.TemporaryDirectory(dir=STATE) as tmp:
+        pack, sig = os.path.join(tmp, "pacchetto"), os.path.join(tmp, "firma")
+        for url, path, limit in ((pack_url, pack, MAX_BYTES), (sig_url, sig, 1 << 16)):
+            with open(path, "wb") as f:
+                f.write(get(url, limit))
+        verify(pack, sig)
+        folder = unpack(pack, version, tmp)
+        if install(folder):
+            clean({current, version})
+            return 0
+    with open(os.path.join(STATE, "scartate"), "a", encoding="utf-8") as f:
+        f.write(version + "\n")
+    old = os.path.join(VERSIONS, current)
+    if current and os.path.isdir(old):
+        print("Installazione non riuscita: torno alla", current, flush=True)
+        install(old)
+    return 1
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("Serve sudo.")
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, tarfile.TarError) as ex:
+        sys.exit(f"Aggiornamento non riuscito: {ex}")

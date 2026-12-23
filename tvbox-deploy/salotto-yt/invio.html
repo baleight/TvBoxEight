@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TvBoxEight</title>
+<style>
+  body { margin: 0 auto; max-width: 520px; padding: 24px 18px; background: #0d0f12; color: #f5f6f8;
+         font: 17px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 26px; margin: 0 0 4px; } p { color: #b4bac6; margin: 0 0 20px; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { box-sizing: border-box; width: 100%; padding: 14px; font: inherit; color: inherit; background: #14161a;
+          border: 2px solid #3a3f4a; border-radius: 12px; }
+  input:focus { outline: none; border-color: #ffb224; }
+  button { font: 600 17px system-ui, sans-serif; padding: 14px 10px; border: 0; border-radius: 12px; background: #282c34; color: inherit; }
+  button:disabled { opacity: .5; }
+  .main { width: 100%; margin-top: 14px; background: #ffb224; color: #1a1200; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 24px; }
+  #msg { min-height: 26px; margin-top: 16px; color: #f5f6f8; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<h1>TvBoxEight</h1>
+<p id="pair" hidden>Sulla TV apri il menu e premi "Invia dal telefono": questa pagina si collega da sola.</p>
+<form id="send" hidden>
+  <p>Incolla il link diretto di un video (.m3u8, .mp4): parte sulla TV.</p>
+  <label for="url">Link del video</label>
+  <input id="url" type="url" autocomplete="off" required>
+  <button class="main">Riproduci sulla TV</button>
+  <div class="row">
+    <button type="button" data-op="indietro">-10 s</button><button type="button" data-op="pausa">Pausa</button>
+    <button type="button" data-op="avanti">+10 s</button><button type="button" data-op="stop">Chiudi</button>
+  </div>
+</form>
+<div id="msg" role="status"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const say = (t) => { $("msg").textContent = t; };
+  let token = localStorage.getItem("token");
+  const show = () => { $("pair").hidden = !!token; $("send").hidden = !token; };
+  async function post(path, body) {
+    try {
+      const r = await fetch(path, { method: "POST", body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json", "X-TvBox": "1", ...(token && { Authorization: "Bearer " + token }) } });
+      if (r.status === 401) { token = null; localStorage.removeItem("token"); show(); }
+      return await r.json();
+    } catch { return { ok: false, error: "la TV non risponde" }; }
+  }
+  // Aspetta che sulla TV sia aperto "Invia dal telefono", poi si abbina.
+  async function connect() {
+    if (token) return;
+    try {
+      if ((await (await fetch("/chi")).json()).ready) {
+        const r = await post("/abbina", { name: "Browser" });
+        if (r.ok) { token = r.token; localStorage.setItem("token", token); show(); say("Telefono collegato."); }
+      }
+    } catch { /* TV non raggiungibile: si riprova */ }
+  }
+  setInterval(connect, 2000);
+  $("send").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.submitter; if (b) b.disabled = true;
+    say("Apro il video sulla TV…");
+    const r = await post("/riproduci", { url: $("url").value.trim() });
+    if (b) b.disabled = false;
+    say(r.ok ? (r.loading ? "Sta caricando: " : "In riproduzione: ") + r.title : "Non riuscito: " + r.error);
+  };
+  document.querySelectorAll("[data-op]").forEach((b) => b.onclick = async () => {
+    const r = await post("/comando", { op: b.dataset.op });
+    say(r.ok ? "" : "Non riuscito: " + r.error);
+  });
+  show();
+</script>
+</html>

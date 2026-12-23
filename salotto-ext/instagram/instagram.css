@@ -1,0 +1,13 @@
+/* Salotto — Instagram senza Reel. */
+
+/* Voce "Reel" nel menu e scheda Reel nei profili */
+a[href="/reels/"], a[href^="/reels"], a[href$="/reels/"],
+div:has(> a[href="/reels/"]) {
+  display: none !important;
+}
+
+/* Reel nel feed principale */
+article:has(a[href*="/reel/"]) { display: none !important; }
+
+/* Reel nella pagina Esplora e nelle griglie dei profili */
+a[href*="/reel/"] { display: none !important; }

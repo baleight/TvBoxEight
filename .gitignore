@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+/android-app/build/
+*.pem
+*.keystore
+*.pass
+*.crx

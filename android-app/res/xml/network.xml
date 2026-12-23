@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- La TV sulla rete di casa risponde in http, a un indirizzo che non si conosce prima. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Gli aggiornamenti arrivano solo in https. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+    </domain-config>
+</network-security-config>
