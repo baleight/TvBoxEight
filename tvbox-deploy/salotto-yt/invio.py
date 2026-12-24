@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import secrets
@@ -136,6 +137,7 @@ class Invio:
         self.lock = threading.Lock()
         self.open_until, self.last_paired = 0, None
         self.playlists = {}
+        self.current = ("", "")  # (codice, indirizzo) dell'ultimo video mandato da un telefono
         try:
             with open(store, encoding="utf-8") as f:
                 self.phones = json.load(f)
@@ -237,8 +239,9 @@ class Invio:
         key = secrets.token_urlsafe(16)
         with self.lock:
             self.playlists = {key: text.lstrip("\ufeff \r\n").encode()}  # basta l'ultima
-        return self.start(f"http://127.0.0.1:{self.local_port}/m/{key}.m3u8", str(data.get("title") or ""),
-                          clean_headers(data.get("headers")), best_bitrate(text))
+        r = self.start(f"http://127.0.0.1:{self.local_port}/m/{key}.m3u8", str(data.get("title") or ""),
+                       clean_headers(data.get("headers")), best_bitrate(text))
+        return {**r, "preview": f"/m/{key}.m3u8"}  # il telefono la rilegge da qui per l'anteprima
 
     def start(self, url, title, headers, bitrate):
         def opt(name, value):  # %n% = lunghezza in byte: virgole e simboli non rompono le opzioni
@@ -257,20 +260,31 @@ class Invio:
         if not r or r.get("error") != "success":
             return {"ok": False, "error": "il lettore non ha accettato il link"}
         self.mpv.cmd("set_property", "pause", False)
+        code = secrets.token_hex(8)
+        with self.lock:
+            self.current = (code, url)
         t0 = time.time()
         while time.time() - t0 < 25:
             time.sleep(0.5)
             if isinstance(self.get("time-pos"), (int, float)):
-                return {"ok": True, "title": title}
+                return {"ok": True, "title": title, "id": code}
             if time.time() - t0 > 2 and self.get("idle-active"):
                 return {"ok": False, "error": "il video non si apre (link scaduto, protetto o non diretto)"}
-        return {"ok": True, "title": title, "loading": True}
+        return {"ok": True, "title": title, "id": code, "loading": True}
 
     def get(self, prop):
         return (self.mpv.cmd("get_property", prop) or {}).get("data")
 
     def command(self, data):
         op = data.get("op")
+        if op == "vai":
+            pos = data.get("pos")
+            if isinstance(pos, bool) or not isinstance(pos, (int, float)) or not math.isfinite(pos) or pos < 0:
+                raise Refused("posizione non valida")
+            r = self.mpv.cmd("seek", pos, "absolute")
+            if not r or r.get("error") != "success":
+                raise Refused("in questo video non si può cambiare punto")
+            return {"ok": True}
         if op not in COMMANDS:
             raise Refused("comando sconosciuto")
         self.mpv.cmd(*COMMANDS[op])
@@ -280,7 +294,11 @@ class Invio:
         idle = self.get("idle-active")
         if idle is not False:
             return {"ok": True, "playing": False}
-        return {"ok": True, "playing": True, "title": self.get("media-title"), "paused": self.get("pause"),
+        with self.lock:
+            code, url = self.current
+        # id vuoto: sulla TV c'è altro (per esempio YouTube), il telefono non mostra l'anteprima
+        return {"ok": True, "playing": True, "id": code if self.get("path") == url else "",
+                "title": self.get("media-title"), "paused": self.get("pause"),
                 "pos": self.get("time-pos"), "duration": self.get("duration")}
 
 
@@ -324,6 +342,10 @@ def make_handler(inv):
                     return self.send(200, f.read(), "text/html")
             if self.path.partition("?")[0] == "/chi":
                 return self.send(200, inv.who(dict(parse_qsl(urlparse(self.path).query))))
+            if self.path.startswith("/m/"):  # playlist per l'anteprima: il nome è casuale e segreto
+                body = inv.playlists.get(self.path[3:].removesuffix(".m3u8"))
+                if body is not None:
+                    return self.send(200, body, "application/vnd.apple.mpegurl")
             if self.path == "/stato":
                 if not inv.known(self.headers.get("Authorization")):
                     return self.send(401, {"ok": False, "error": "telefono non abbinato"})

@@ -31,7 +31,8 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 
 **Dal telefono**
 - Trova da sola la TV sul Wi-Fi, senza indirizzi né codici.
-- Riceve un video da "Condividi" o "Apri con" e lo apre sulla TV. Il video lo scarica il mini PC: il telefono resta libero.
+- Riceve un video da "Condividi" o "Apri con" e lo apre sulla TV. Il video lo scarica il mini PC.
+- Ha un player collegato alla TV: mostra l'anteprima del video, senza audio. Sposti il cursore, vedi il punto sul telefono e quando lo lasci la TV va lì.
 - Fa da telecomando per pausa, avanti, indietro e chiusura.
 
 **Da solo**
@@ -57,7 +58,9 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 3. Sulla TV apri il menu e premi **Invia dal telefono**.
 4. Apri l'app: trova la TV e si collega. Si fa una volta sola per telefono.
 
-Da quel momento, in un'altra app scegli **Condividi** o **Apri con**, poi **TvBoxEight**.
+Da quel momento, in un'altra app scegli **Condividi** o **Apri con**, poi **TvBoxEight**. Il video parte sulla TV e sul telefono si apre il player.
+
+Per l'anteprima il telefono scarica lo stesso video, quindi usa Wi-Fi e batteria finché il player è aperto. Se un sito non permette di aprirlo due volte, l'anteprima manca ma il cursore funziona. Il cursore richiede la versione 1.9.0 anche sul mini PC.
 
 **Quali video funzionano:** i link diretti, come `.m3u8` e `.mp4`. Non funzionano i video protetti (Netflix, Prime Video, Disney+), le normali pagine web e i file salvati sul telefono. Alcuni link scadono dopo poco o valgono solo per il telefono che li ha aperti.
 

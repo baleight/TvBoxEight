@@ -1,6 +1,7 @@
 package it.tvboxeight;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.net.Uri;
@@ -14,26 +15,16 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.IOException;
-import org.json.JSONException;
-import org.json.JSONObject;
 
-/** Collegamento automatico alla TV, invio di un link incollato e telecomando essenziale. */
+/** Collegamento automatico alla TV, invio di un link incollato e accesso al player. */
 public class MainActivity extends Activity {
-    private static final int ACCENT = 0xFFFFB224, ON_ACCENT = 0xFF1A1200, BUTTON = 0xFF282C34, MUTED = 0xFFB4BAC6;
+    static final int ACCENT = 0xFFFFB224, ON_ACCENT = 0xFF1A1200, BUTTON = 0xFF282C34, MUTED = 0xFFB4BAC6;
     private Tv tv;
     private TextView message;
     private volatile Thread connecting;
     static volatile boolean visible;
     private LinearLayout banner;
     private Release update;
-
-    private interface Call {
-        JSONObject run() throws JSONException;
-    }
-
-    private interface Done {
-        void run(JSONObject r);
-    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -159,19 +150,14 @@ public class MainActivity extends Activity {
         link.setId(R_LINK);
         Button play = button("Riproduci sulla TV", true);
         box.addView(play, top(16));
-        play.setOnClickListener(v -> call(play, "Apro il video sulla TV…",
-                () -> tv.post("/riproduci", new JSONObject().put("url", link.getText().toString().trim())),
-                r -> message.setText((r.optBoolean("loading") ? "Sta caricando: " : "In riproduzione: ") + r.optString("title"))));
-        LinearLayout row = new LinearLayout(this);
-        String[][] ops = {{"-10 s", "indietro"}, {"Pausa", "pausa"}, {"+10 s", "avanti"}, {"Chiudi", "stop"}};
-        for (String[] op : ops) {
-            Button b = button(op[0], false);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(56), 1);
-            p.setMargins(dp(3), 0, dp(3), 0);
-            row.addView(b, p);
-            b.setOnClickListener(v -> call(b, "", () -> tv.post("/comando", new JSONObject().put("op", op[1])), r -> { }));
-        }
-        box.addView(row, top(20));
+        play.setOnClickListener(v -> {
+            String url = link.getText().toString().trim();
+            if (url.isEmpty()) message.setText("Prima incolla il link di un video.");
+            else startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url), this, PlayerActivity.class));
+        });
+        Button player = button("Apri il player", false);
+        box.addView(player, top(12));
+        player.setOnClickListener(v -> startActivity(new Intent(this, PlayerActivity.class)));
         box.addView(message);
         Button forget = button("Scollega questa TV", false);
         box.addView(forget, top(24));
@@ -180,35 +166,6 @@ public class MainActivity extends Activity {
             build();
             connect();
         });
-    }
-
-    private void call(Button b, String waiting, Call what, Done done) {
-        b.setEnabled(false);
-        message.setText(waiting);
-        new Thread(() -> {
-            JSONObject r;
-            try {
-                r = what.run();
-            } catch (JSONException e) {
-                r = new JSONObject();
-            }
-            JSONObject result = r;
-            runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                b.setEnabled(true);
-                if (result.optBoolean("ok")) {
-                    done.run(result);
-                    return;
-                }
-                if (result.optBoolean("unpaired")) {
-                    tv.forget();
-                    build();
-                    connect();
-                    return;
-                }
-                message.setText("Non riuscito: " + result.optString("error", "risposta della TV non valida"));
-            });
-        }).start();
     }
 
     private LinearLayout.LayoutParams top(int margin) {
@@ -240,12 +197,17 @@ public class MainActivity extends Activity {
     }
 
     private Button button(String s, boolean main) {
-        Button b = new Button(this);
+        return button(this, s, main);
+    }
+
+    static Button button(Context c, String s, boolean main) {
+        float d = c.getResources().getDisplayMetrics().density;
+        Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
         b.setTextSize(main ? 17 : 15);
-        b.setMinHeight(dp(56));
-        b.setPadding(dp(4), 0, dp(4), 0);
+        b.setMinHeight(Math.round(56 * d));
+        b.setPadding(Math.round(4 * d), 0, Math.round(4 * d), 0);
         b.setTextColor(main ? ON_ACCENT : 0xFFFFFFFF);
         b.setBackgroundTintList(ColorStateList.valueOf(main ? ACCENT : BUTTON));
         return b;

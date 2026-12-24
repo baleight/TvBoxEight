@@ -94,6 +94,18 @@ class Tv {
         return r != null ? r : error("la TV non risponde");
     }
 
+    /** Lettura rapida, da ripetere spesso: non cerca né risveglia la TV. null se non risponde. */
+    JSONObject get(String path) {
+        String last = prefs.getString("address", null);
+        Found f = last == null ? null : who(last, 2000);
+        return f == null || !f.proven ? null : request(last, path, null, prefs.getString("token", null), 4000);
+    }
+
+    /** Indirizzo completo di una risorsa della TV. */
+    String url(String path) {
+        return "http://" + prefs.getString("address", "tvbox.local") + ":" + PORT + path;
+    }
+
     private boolean pair(String address) {
         try {
             JSONObject r = request(address, "/abbina", new JSONObject().put("name", Build.MANUFACTURER + " " + Build.MODEL), null, 6000);
@@ -227,11 +239,11 @@ class Tv {
             c.setReadTimeout(Math.max(timeout, 2000));
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
+            if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setRequestProperty("X-TvBox", "1");
-                if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
                 byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setDoOutput(true);
                 c.setFixedLengthStreamingMode(data.length);

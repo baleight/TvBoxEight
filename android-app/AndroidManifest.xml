@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="it.tvboxeight"
-    android:versionName="1.8.0"> <!-- il versionCode lo calcola build.py -->
+    android:versionName="1.9.0"> <!-- il versionCode lo calcola build.py -->
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Aggiornamenti dell'app da GitHub -->
@@ -19,9 +19,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".SendActivity" android:exported="true" android:theme="@style/Dialog"
-            android:label="Riproduci sulla TV" android:excludeFromRecents="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+        <activity android:name=".PlayerActivity" android:exported="true" android:launchMode="singleTask"
+            android:label="Riproduci sulla TV"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
