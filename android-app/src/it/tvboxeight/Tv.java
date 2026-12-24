@@ -94,6 +94,30 @@ class Tv {
         return r != null ? r : error("la TV non risponde");
     }
 
+    /** TV già riconosciuta: manda molti messaggi di fila senza ripetere il controllo ogni volta. */
+    final class Link {
+        private final String address;
+
+        private Link(String address) {
+            this.address = address;
+        }
+
+        /** null se la TV non risponde: serve un nuovo link(). */
+        JSONObject post(String path, JSONObject body) {
+            return request(address, path, body, prefs.getString("token", null), 6000);
+        }
+    }
+
+    /** Trova la TV, se serve la risveglia. null se non c'è o se il telefono non è abbinato. */
+    Link link() {
+        if (!paired()) return null;
+        Found f = find();
+        if (f == null) f = wake();
+        if (f == null || !f.proven) return null;
+        prefs.edit().putString("address", f.address).apply();
+        return new Link(f.address);
+    }
+
     /** Lettura rapida, da ripetere spesso: non cerca né risveglia la TV. null se non risponde. */
     JSONObject get(String path) {
         String last = prefs.getString("address", null);
@@ -233,6 +257,7 @@ class Tv {
     /** body null = GET. Ritorna null se la TV non risponde o non risponde in JSON. */
     private static JSONObject request(String address, String path, JSONObject body, String token, int timeout) {
         HttpURLConnection c = null;
+        boolean reuse = false; // letta tutta la risposta, la connessione serve per la richiesta dopo
         try {
             c = (HttpURLConnection) new URL("http", address, PORT, path).openConnection();
             c.setConnectTimeout(Math.min(timeout, 6000));
@@ -253,12 +278,14 @@ class Tv {
             }
             int status = c.getResponseCode();
             try (InputStream in = status < 400 ? c.getInputStream() : c.getErrorStream()) {
-                return new JSONObject(new String(read(in, 64 << 10), StandardCharsets.UTF_8));
+                String text = new String(read(in, 64 << 10), StandardCharsets.UTF_8);
+                reuse = true;
+                return new JSONObject(text);
             }
         } catch (IOException | JSONException e) {
             return null;
         } finally {
-            if (c != null) c.disconnect();
+            if (c != null && !reuse) c.disconnect();
         }
     }
 

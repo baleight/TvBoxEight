@@ -12,6 +12,16 @@ visudo -cf "$NEW"
 chmod 0440 "$NEW"
 mv "$NEW" /etc/sudoers.d/salotto-power
 
+# Telecomando del telefono: l'utente tv può creare una tastiera e un mouse virtuali
+echo uinput > /etc/modules-load.d/tvboxeight.conf
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", OWNER="tv", MODE="0600", OPTIONS+="static_node=uinput"' > /etc/udev/rules.d/70-tvboxeight.rules
+udevadm control --reload || true
+if modprobe uinput; then
+  chown tv /dev/uinput && chmod 600 /dev/uinput
+else
+  echo "uinput non disponibile: il telecomando del telefono non funzionerà." >&2
+fi
+
 # Web Video Caster: la pagina cast2tv.app deve poter parlare col telefono sulla rete di casa
 # (Chromium lo vieta ai siti pubblici non https). Permesso dato solo a quel sito.
 python3 -c '

@@ -145,6 +145,9 @@ public class MainActivity extends Activity {
     }
 
     private void buildSend(LinearLayout box) {
+        Button remote = button("Telecomando", true);
+        box.addView(remote, top(20));
+        remote.setOnClickListener(v -> startActivity(new Intent(this, RemoteActivity.class)));
         label(box, "Da un'altra app scegli TvBoxEight in \"Condividi\" o \"Apri con\", oppure incolla qui un link.", 16);
         EditText link = field(box, "Link del video", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         link.setId(R_LINK);

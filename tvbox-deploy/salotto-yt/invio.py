@@ -13,11 +13,14 @@ import os
 import re
 import secrets
 import socket
+import subprocess
 import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlparse
+
+import telecomando
 
 PORT = 7790
 STORE = os.path.expanduser("~/.config/tvboxeight/telefoni.json")
@@ -137,6 +140,7 @@ class Invio:
         self.lock = threading.Lock()
         self.open_until, self.last_paired = 0, None
         self.playlists = {}
+        self.remote = telecomando.Telecomando()
         self.current = ("", "")  # (codice, indirizzo) dell'ultimo video mandato da un telefono
         try:
             with open(store, encoding="utf-8") as f:
@@ -290,6 +294,23 @@ class Invio:
         self.mpv.cmd(*COMMANDS[op])
         return {"ok": True}
 
+    def remote_control(self, data):
+        """Tasti, cursore e volume dal telecomando dell'app."""
+        try:
+            self.remote.run(data)
+        except ValueError:
+            raise Refused("comando sconosciuto") from None
+        except (OSError, subprocess.SubprocessError) as ex:
+            self.log("telecomando:", ex)
+            raise Refused("il telecomando non è attivo sul mini PC") from None
+        return {"ok": True}
+
+    def prepare_remote(self):
+        try:
+            self.remote.open()
+        except OSError as ex:
+            self.log("telecomando non attivo:", ex)
+
     def status(self):
         idle = self.get("idle-active")
         if idle is not False:
@@ -304,10 +325,13 @@ class Invio:
 
 def make_handler(inv):
     names = {"tvbox.local", socket.gethostname().lower(), socket.gethostname().lower() + ".local"}
-    posts = {"/riproduci": inv.play_link, "/file": inv.play_file, "/comando": inv.command}
+    posts = {"/riproduci": inv.play_link, "/file": inv.play_file, "/comando": inv.command,
+             "/telecomando": inv.remote_control}
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
+        protocol_version = "HTTP/1.1"  # il telecomando manda tutto sulla stessa connessione
+        disable_nagle_algorithm = True
         server_version, sys_version = "TvBoxEight", ""
 
         def log_message(self, *a):
@@ -320,6 +344,8 @@ def make_handler(inv):
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if code != 200:  # il corpo della richiesta può non essere stato letto
+                self.send_header("Connection", "close")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
             self.send_header("Content-Security-Policy",
@@ -388,4 +414,5 @@ def serve(inv, address="0.0.0.0", port=PORT):
     srv = ThreadingHTTPServer((address, port), make_handler(inv))
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=inv.prepare_remote, daemon=True).start()
     return srv

@@ -15,7 +15,7 @@ Trasforma un vecchio mini PC con Debian in un lettore per la TV: YouTube si usa 
 La versione 1.8.0 è la prima pubblica. Prima di usarla è giusto sapere che cosa è stato provato.
 
 - **Provato sul mini PC, nelle versioni precedenti:** YouTube con il telecomando, riproduzione con mpv, menu, audio e test di internet.
-- **Provato solo al computer:** la nuova grafica, l'invio dal telefono, gli aggiornamenti firmati, il firewall e l'installazione da zero.
+- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall e l'installazione da zero.
 - **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra.
 
 Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEight/issues) con il modello del mini PC o del telefono e ciò che è successo.
@@ -33,7 +33,8 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 - Trova da sola la TV sul Wi-Fi, senza indirizzi né codici.
 - Riceve un video da "Condividi" o "Apri con" e lo apre sulla TV. Il video lo scarica il mini PC.
 - Ha un player collegato alla TV: mostra l'anteprima del video, senza audio. Sposti il cursore, vedi il punto sul telefono e quando lo lasci la TV va lì.
-- Fa da telecomando per pausa, avanti, indietro e chiusura.
+- Fa da telecomando per il mini PC: frecce e OK per passare da un video all'altro, touchpad per muovere il cursore (un tocco fa clic, due dita scorrono), Indietro, Home, menu e volume. Richiede la versione 1.10.0 anche sul mini PC.
+- Mette in pausa il video, va avanti e indietro e lo chiude.
 
 **Da solo**
 - App e mini PC si aggiornano dalle versioni pubblicate qui.
@@ -141,7 +142,7 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 ## Sicurezza e privacy
 
 - Il firewall lascia entrare solo SSH, l'invio dal telefono e il nome `tvbox.local`, e solo dalla rete di casa.
-- Un telefono si collega solo mentre sulla TV è aperto "Invia dal telefono". Da lì puoi anche scollegarli tutti.
+- Un telefono si collega solo mentre sulla TV è aperto "Invia dal telefono". Da lì puoi anche scollegarli tutti. Un telefono collegato comanda la TV come il telecomando, compresi riavvio e spegnimento.
 - L'app installa solo aggiornamenti con la stessa firma. Il mini PC installa solo pacchetti firmati con la chiave del progetto.
 - **Telefono e TV si parlano senza cifratura:** usa un Wi-Fi con una buona password e non aprire porte del modem verso il mini PC.
 - Web Video Caster, se lo scegli, usa una pagina `http` esterna, che riceve il permesso di parlare con la rete di casa.
@@ -161,6 +162,7 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 
 ```
 Telefono ──link──▶ salotto-yt (porta 7790) ──▶ mpv ──▶ TV
+Telefono ──telecomando──▶ salotto-yt ──▶ tastiera e mouse virtuali (uinput) ──▶ TV
 Telecomando ──▶ keyd ──▶ estensione ──▶ salotto-yt (porta 7788, solo interna)
 ```
 

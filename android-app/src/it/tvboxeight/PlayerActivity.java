@@ -542,6 +542,12 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         stopTop.topMargin = dp(12);
         box.addView(stop, stopTop);
 
+        Button remote = MainActivity.button(this, "Telecomando", false);
+        remote.setOnClickListener(v -> startActivity(new Intent(this, RemoteActivity.class)));
+        LinearLayout.LayoutParams remoteTop = new LinearLayout.LayoutParams(-1, -2);
+        remoteTop.topMargin = dp(12);
+        box.addView(remote, remoteTop);
+
         message = text(17, 0xFFFFFFFF);
         message.setPadding(0, dp(16), 0, 0);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
