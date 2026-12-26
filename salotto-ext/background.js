@@ -102,6 +102,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .then(sendResponse);
       return true;
     }
+    if (msg.op === "game") {
+      // Pannello "Giochi": apre la partita, la segue e la comanda.
+      if (!["apri", "stato", "modo", "avvia", "svela", "chiudi"].includes(msg.cmd)) return;
+      const q = new URLSearchParams({ op: msg.cmd });
+      if (["facile", "confusa", "difficile"].includes(msg.mode)) q.set("mode", msg.mode);
+      fetch(`${TV_SERVICE}/gioco?${q}`, { headers: TV_HEADERS, signal: AbortSignal.timeout(15000) })
+        .then((r) => r.json())
+        .catch((e) => ({ ok: false, error: String(e) }))
+        .then(sendResponse);
+      return true;
+    }
     if (!["play", "prefetch"].includes(msg.op) || !/^[\w-]{11}$/.test(msg.id || "")) return;
     const q = new URLSearchParams({ v: msg.id, t: String(msg.t || 0), sb: String(msg.sb ?? 1) });
     fetch(`${TV_SERVICE}/${msg.op}?${q}`, { headers: TV_HEADERS, signal: AbortSignal.timeout(msg.op === "play" ? 70000 : 3000) })

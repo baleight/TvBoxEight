@@ -40,6 +40,7 @@
     poweroff: '<path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/>',
     erase: '<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     skip: '<path d="M5 5l10 7-10 7zM19 5v14"/>',
+    games: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
     warn: '<path d="M12 4L2.5 20h19zM12 10v4.5M12 17.5h.01"/>',
   };
   const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[name] || ""}</svg>`;

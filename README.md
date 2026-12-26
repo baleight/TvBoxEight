@@ -15,8 +15,8 @@ Trasforma un vecchio mini PC con Debian in un lettore per la TV: YouTube si usa 
 La versione 1.8.0 è la prima pubblica. Prima di usarla è giusto sapere che cosa è stato provato.
 
 - **Provato sul mini PC, nelle versioni precedenti:** YouTube con il telecomando, riproduzione con mpv, menu, audio e test di internet.
-- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall e l'installazione da zero.
-- **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra.
+- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall, l'installazione da zero e i giochi (1.12.0).
+- **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra, i codici QR dei giochi inquadrati da un telefono.
 
 Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEight/issues) con il modello del mini PC o del telefono e ciò che è successo.
 
@@ -35,6 +35,9 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 - Ha un player collegato alla TV: mostra l'anteprima del video, senza audio. Sposti il cursore, vedi il punto sul telefono e quando lo lasci la TV va lì.
 - Fa da telecomando per il mini PC: frecce e OK per passare da un video all'altro, touchpad per muovere il cursore (un tocco fa clic, due dita scorrono), Indietro, Home, menu e volume. Richiede la versione 1.10.0 anche sul mini PC.
 - Mette in pausa il video, va avanti e indietro e lo chiude.
+
+**Con gli amici**
+- Giochi di società sulla TV, ognuno con il suo telefono: si entra inquadrando un codice QR. Il primo gioco è [Impostore](#giochi).
 
 **Da solo**
 - App e mini PC si aggiornano dalle versioni pubblicate qui.
@@ -68,6 +71,43 @@ Per l'anteprima il telefono scarica lo stesso video, quindi usa Wi-Fi e batteria
 **Quali video funzionano:** i link diretti, come `.m3u8` e `.mp4`. Non funzionano i video protetti (Netflix, Prime Video, Disney+), le normali pagine web e i file salvati sul telefono. Alcuni link scadono dopo poco o valgono solo per il telefono che li ha aperti.
 
 **Senza app**, o con un iPhone, apri nel browser l'indirizzo che compare sulla TV e incolla il link.
+
+## Giochi
+
+Dalla versione 1.12.0, sul mini PC e nell'app. Servono almeno 3 giocatori, al massimo 12.
+
+1. Sulla TV apri il menu e premi **Giochi**.
+2. Ogni giocatore inquadra con la fotocamera il codice QR della partita, scrive il suo nome ed entra. Con Android si può giocare dall'app, con un iPhone o senza app dal browser. Chi ha già l'app collegata alla TV preme **Giochi** nell'app.
+3. Scegli la modalità e premi **Inizia**, con il telecomando della TV o dal telefono di chi è entrato per primo (ha una stella accanto al nome).
+
+### Impostore
+
+Tutti ricevono sul telefono la stessa parola, per esempio *Cena*. Uno solo, l'impostore, no. Per vedere la propria carta si tiene premuto: così chi è seduto accanto non la legge.
+
+| Modalità | Cosa riceve l'impostore |
+|---|---|
+| Facile | Un aiuto, per esempio *Natale*. Sa di essere l'impostore |
+| Confusing | Una parola simile, per esempio *Pranzo*. Non sa di essere l'impostore |
+| Difficile | Niente. Sa di essere l'impostore |
+
+La TV indica chi parla per primo. A turno ognuno dice una parola che c'entra con la sua, senza svelarla. Poi si discute e si vota a voce chi è l'impostore. **Svela l'impostore** mostra chi era e qual era la parola; **Altro round** ne fa partire un altro con una parola nuova.
+
+Il tasto Indietro nasconde il pannello senza chiudere la partita: per riprenderla riapri **Giochi**. La partita si chiude con **Termina la partita**, o da sola dopo 10 minuti con il pannello chiuso.
+
+Le parole sono in `tvbox-deploy/salotto-yt/parole.json`: ogni riga ha parola, aiuto e parola simile, e si possono aggiungere o cambiare.
+
+### Codice QR del Wi-Fi
+
+Per far entrare gli amici nel Wi-Fi senza dettare la password, salvala una volta sul mini PC:
+
+```bash
+sudo -u tv python3 /home/tv/salotto-yt/giochi.py wifi "Nome della rete"
+```
+
+Il comando chiede la password. Da quel momento il pannello **Giochi** mostra due codici: il primo fa entrare nel Wi-Fi, il secondo nella partita. Per toglierlo: `sudo -u tv python3 /home/tv/salotto-yt/giochi.py wifi --togli`.
+
+- La password resta scritta in chiaro sul mini PC, in un file che legge solo l'utente `tv`. Chiunque veda la TV con **Giochi** aperto può entrare nel Wi-Fi.
+- Una rete ospiti del modem di solito non va bene: tiene i telefoni separati dal mini PC, che quindi non risponde.
 
 ## Installare il mini PC
 
@@ -130,6 +170,7 @@ Una volta attivo, il mini PC si sospende dopo 30 minuti senza telecomando né au
 | Sistema audio | Toglie il muto e riavvia l'audio HDMI se è sparito |
 | Test internet | Misura velocità e ritardo |
 | Invia dal telefono | Collega un telefono. In **Schermo** puoi sostituirlo con Web Video Caster |
+| Giochi | Apre una partita di [Impostore](#giochi) e mostra i codici QR per entrare |
 | Sistema | Terminale, riavvio del browser, riposo, riavvio e spegnimento |
 
 Durante un video: OK mette in pausa, sinistra e destra saltano 10 secondi, su e giù un minuto, Indietro torna a YouTube.
@@ -146,6 +187,7 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 - Il firewall lascia entrare solo SSH, l'invio dal telefono e il nome `tvbox.local`, e solo dalla rete di casa.
 - Un telefono si collega solo mentre sulla TV è aperto "Invia dal telefono". Da lì puoi anche scollegarli tutti. Un telefono collegato comanda la TV come il telecomando, compresi riavvio e spegnimento.
 - L'app installa solo aggiornamenti con la stessa firma. Il mini PC installa solo pacchetti firmati con la chiave del progetto.
+- Chi entra in una partita dei giochi non è collegato alla TV: può solo giocare, e solo finché la partita è aperta. Nella partita entra chi ha il codice mostrato sulla TV.
 - **Telefono e TV si parlano senza cifratura:** usa un Wi-Fi con una buona password e non aprire porte del modem verso il mini PC.
 - Web Video Caster, se lo scegli, usa una pagina `http` esterna, che riceve il permesso di parlare con la rete di casa.
 - Il progetto non raccoglie dati e non ha server propri. Si collega a YouTube, a SponsorBlock (che riceve solo una parte dell'impronta dell'ID del video), a GitHub per gli aggiornamenti e a Cloudflare solo per il test di internet.
@@ -155,9 +197,10 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 | Cartella | Contenuto |
 |---|---|
 | `salotto-ext` | Estensione di Chromium: menu, tastiera, telecomando, adattamenti di YouTube |
-| `tvbox-deploy/salotto-yt` | Servizio Python: prepara i video con yt-dlp, comanda mpv, riceve i link dal telefono |
+| `tvbox-deploy/salotto-yt` | Servizio Python: prepara i video con yt-dlp, comanda mpv, riceve i link dal telefono, gestisce i giochi |
 | `tvbox-deploy` | Installazione, protezioni, aggiornamenti e riposo |
 | `android-app` | App Android in Java, senza librerie esterne |
+| `tests` | Prove automatiche dei giochi |
 | `docs` | Manuale di Debian e schermate |
 
 "Salotto" era il primo nome del progetto ed è rimasto in alcuni file.
@@ -166,6 +209,13 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 Telefono ──link──▶ salotto-yt (porta 7790) ──▶ mpv ──▶ TV
 Telefono ──telecomando──▶ salotto-yt ──▶ tastiera e mouse virtuali (uinput) ──▶ TV
 Telecomando ──▶ keyd ──▶ estensione ──▶ salotto-yt (porta 7788, solo interna)
+Telefoni degli amici ──pagina di gioco──▶ salotto-yt (porta 7790) ◀── pannello "Giochi" dell'estensione
+```
+
+**Prove automatiche dei giochi** (serve solo Python):
+
+```bash
+python -m unittest discover tests
 ```
 
 **Compilare l'app** (servono Python, JDK 17 o successivo e Android SDK 35, con `ANDROID_HOME` impostata):

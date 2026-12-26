@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impostore · TvBoxEight</title>
+<style>
+  body { margin: 0 auto; max-width: 520px; padding: 24px 18px; background: #0d0f12; color: #f5f6f8;
+         font: 17px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 24px 0 8px; }
+  p { color: #b4bac6; margin: 0 0 16px; } b { color: #f5f6f8; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input { box-sizing: border-box; width: 100%; padding: 14px; font: inherit; color: inherit; background: #14161a;
+          border: 2px solid #3a3f4a; border-radius: 12px; }
+  input:focus { outline: none; border-color: #ffb224; }
+  button, .btn { display: block; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 14px 10px; border: 0;
+                 border-radius: 12px; background: #282c34; color: inherit; font: 600 17px system-ui, sans-serif;
+                 text-align: center; text-decoration: none; }
+  button:disabled { opacity: .5; }
+  .main { background: #ffb224; color: #1a1200; }
+  .quiet { background: none; color: #b4bac6; margin-top: 28px; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .modes button { font-size: 15px; padding: 12px 4px; }
+  .modes .on { outline: 3px solid #ffb224; outline-offset: -3px; }
+  ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  li { padding: 6px 12px; border-radius: 999px; background: #1c1f25; }
+  li.away { opacity: .45; } li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
+  #card { margin: 8px 0 16px; padding: 28px 16px; min-height: 150px; border-radius: 18px; background: #14161a;
+          border: 2px solid #3a3f4a; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  #card.open { border-color: #ffb224; }
+  #card .big { font-size: 38px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  #card .small { color: #b4bac6; margin-top: 8px; }
+  #card.open .small { color: #f5f6f8; font-size: 21px; }
+  .first { font-size: 21px; color: #f5f6f8; }
+  #msg { min-height: 26px; margin-top: 16px; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+</style>
+<h1>Impostore</h1>
+
+<div id="join" hidden>
+  <p id="nocode" hidden>Per entrare inquadra con la fotocamera il codice QR della partita sulla TV.</p>
+  <form id="form">
+    <p>Tutti ricevono la stessa parola, tranne uno. Scopritelo parlando.</p>
+    <label for="name">Il tuo nome</label>
+    <input id="name" maxlength="16" autocomplete="given-name" required>
+    <button class="main">Entra nella partita</button>
+  </form>
+  <div id="app" hidden>
+    <h2>Hai un telefono Android?</h2>
+    <a class="btn" id="open">Gioca dall'app TvBoxEight</a>
+    <a class="btn" href="https://github.com/baleight/TvBoxEight/releases/latest/download/TvBoxEight.apk">Scarica l'app</a>
+    <p style="margin-top:12px">Dopo l'installazione inquadra di nuovo il codice sulla TV.</p>
+  </div>
+</div>
+
+<div id="game" hidden>
+  <div id="wait" hidden>
+    <p id="hello"></p>
+  </div>
+  <div id="round" hidden>
+    <p id="roundinfo"></p>
+    <div id="card" role="button" tabindex="0" aria-label="Tieni premuto per vedere la tua carta">
+      <div class="big" id="cardbig"></div><div class="small" id="cardsmall"></div>
+    </div>
+    <p>Non farla vedere a nessuno. A turno dite una parola che c'entra con la vostra, senza svelarla.</p>
+    <p class="first" id="first"></p>
+  </div>
+  <div id="reveal" hidden>
+    <p class="first" id="who"></p>
+    <p id="word"></p>
+    <p id="had"></p>
+  </div>
+  <h2 id="count"></h2>
+  <ul id="players"></ul>
+  <div id="host" hidden>
+    <div id="pick">
+      <div class="modes">
+        <button type="button" data-mode="facile">Facile</button>
+        <button type="button" data-mode="confusa">Confusing</button>
+        <button type="button" data-mode="difficile">Difficile</button>
+      </div>
+      <p id="modeinfo" style="margin-top:10px"></p>
+      <button type="button" class="main" id="start"></button>
+    </div>
+    <button type="button" class="main" id="show" hidden>Svela l'impostore</button>
+  </div>
+  <p id="guest" hidden></p>
+  <button type="button" class="quiet" id="leave">Esci dalla partita</button>
+</div>
+<div id="msg" role="status"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const say = (t) => { $("msg").textContent = t; };
+  const MODES = {
+    facile: ["Facile", "L'impostore riceve un aiuto e sa di esserlo."],
+    confusa: ["Confusing", "L'impostore riceve una parola simile e non sa di esserlo."],
+    difficile: ["Difficile", "L'impostore non riceve niente e sa di esserlo."],
+  };
+  const inApp = new URLSearchParams(location.search).has("app");
+  const code = (new URLSearchParams(location.hash.slice(1)).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  // Il gettone vale per una partita: con un codice nuovo quello vecchio non serve più.
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("gioco")) || {}; } catch { /* nessuna partita salvata */ }
+  if (code && saved.code !== code) saved = {};
+  let token = saved.token || null, state = null, drawn = "", held = false, sure = 0;
+
+  function forget() {
+    token = state = null; drawn = "";
+    localStorage.removeItem("gioco");
+    render();
+  }
+  async function call(path, body) {
+    try {
+      const r = await fetch(path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
+        headers: { "Content-Type": "application/json", "X-TvBox": "1", ...(token && { Authorization: "Bearer " + token }) } });
+      if (r.status === 401) { forget(); return { ok: false, gone: true, error: "la partita è finita" }; }
+      return await r.json();
+    } catch { return null; }
+  }
+  const act = async (body) => {
+    const r = await call("/gioco/azione", body);
+    say(!r ? "La TV non risponde." : r.ok || r.gone ? "" : "Non riuscito: " + r.error);
+    if (r?.ok) poll();
+  };
+
+  function showCard() {
+    const c = state?.card, open = held && !!c;
+    $("card").classList.toggle("open", open);
+    $("cardbig").textContent = !open ? "Tieni premuto" : c.impostor ? "Sei l'impostore" : c.word;
+    $("cardsmall").textContent = !open ? "per vedere la tua carta"
+      : !c.impostor ? "è la tua parola" : c.hint ? "Aiuto: " + c.hint : "Non hai nessuna parola";
+  }
+
+  function render() {
+    $("join").hidden = !!token;
+    $("game").hidden = !token || !state;
+    if (!token) {
+      $("nocode").hidden = !!code;
+      $("form").hidden = !code;
+      $("app").hidden = !code || inApp || !/Android/.test(navigator.userAgent);
+      return;
+    }
+    if (!state) return;
+    const key = JSON.stringify(state);
+    if (key === drawn) return;
+    drawn = key;
+    const s = state, playing = s.players.filter((p) => !p.away);
+    $("wait").hidden = s.phase !== "attesa";
+    $("round").hidden = s.phase !== "round";
+    $("reveal").hidden = s.phase !== "svelato";
+    $("hello").textContent = `Ciao ${s.name}. Sei in partita: tieni aperta questa pagina.`;
+    if (s.phase === "round") {
+      $("roundinfo").textContent = `Round ${s.round} · modalità ${MODES[s.mode][0].toLowerCase()}`;
+      $("card").hidden = s.waiting;
+      $("first").textContent = s.waiting ? "Il round è già iniziato: giochi dal prossimo." : "Inizia a parlare: " + s.first;
+      showCard();
+    }
+    if (s.phase === "svelato") {
+      const r = s.reveal;
+      $("who").textContent = r.impostor ? "L'impostore era " + r.impostor : "L'impostore è uscito dalla partita";
+      $("word").textContent = "La parola era: " + r.word;
+      $("had").textContent = r.mode === "facile" ? "L'impostore aveva l'aiuto: " + r.had
+        : r.mode === "confusa" ? "L'impostore aveva la parola: " + r.had : "L'impostore non aveva nessuna parola.";
+    }
+    $("count").textContent = `Giocatori (${playing.length})`;
+    $("players").replaceChildren(...s.players.map((p) => {
+      const li = document.createElement("li");
+      li.textContent = p.name + (p.host ? " ★" : "");
+      li.className = (p.away ? "away " : "") + (p.name === s.name ? "me" : "");
+      return li;
+    }));
+    $("host").hidden = !s.host;
+    $("guest").hidden = s.host;
+    const leader = s.players.find((p) => p.host)?.name;
+    $("guest").textContent = s.phase === "round" ? "" : `Aspetta: fa partire il round ${leader || "chi ha il telecomando"}, o il telecomando della TV.`;
+    $("pick").hidden = s.phase === "round";
+    $("show").hidden = s.phase !== "round";
+    $("show").textContent = "Svela l'impostore"; sure = 0;
+    document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === s.mode));
+    $("modeinfo").textContent = MODES[s.mode][1];
+    $("start").textContent = s.phase === "svelato" ? "Altro round" : "Inizia";
+    $("start").disabled = playing.length < s.min;
+    if (s.host && playing.length < s.min) $("modeinfo").textContent += ` Servono almeno ${s.min} giocatori.`;
+  }
+
+  let busy = false, lost = false;
+  async function poll() {
+    if (!token || busy) return;
+    busy = true;
+    const r = await call("/gioco/stato");
+    busy = false;
+    if (r?.ok) { state = r; render(); if (lost) say(""); lost = false; }
+    else if (!r) { lost = true; say("La TV non risponde: riprovo…"); }
+    else if (r.gone) say("La partita è finita. Per giocare ancora inquadra il codice sulla TV.");
+  }
+  setInterval(poll, 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.submitter; if (b) b.disabled = true;
+    const r = await call("/gioco/entra", { code, name: $("name").value });
+    if (b) b.disabled = false;
+    if (!r?.ok) { say(r ? "Non riuscito: " + r.error : "La TV non risponde."); return; }
+    token = r.token;
+    localStorage.setItem("gioco", JSON.stringify({ code, token }));
+    say("");
+    poll();
+  };
+  $("open").href = `tvboxeight://gioco?a=${location.hostname}&c=${code}`;
+  document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => act({ op: "modo", mode: b.dataset.mode }));
+  $("start").onclick = () => act({ op: "avvia" });
+  $("show").onclick = () => {
+    // Due tocchi: uno per sbaglio rovinerebbe il round.
+    if (Date.now() - sure > 4000) { sure = Date.now(); $("show").textContent = "Sicuro? Tocca di nuovo"; return; }
+    act({ op: "svela" });
+  };
+  $("leave").onclick = async () => {
+    if (!confirm("Vuoi uscire dalla partita?")) return;
+    await call("/gioco/azione", { op: "esci" });
+    forget();
+    say("Sei uscito dalla partita.");
+  };
+  const hold = (on) => (e) => { if (on) e.preventDefault(); held = on; showCard(); };
+  $("card").addEventListener("pointerdown", hold(true));
+  for (const n of ["pointerup", "pointercancel", "pointerleave"]) $("card").addEventListener(n, hold(false));
+  $("card").addEventListener("contextmenu", (e) => e.preventDefault());
+  $("card").addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") hold(true)(e); });
+  $("card").addEventListener("keyup", hold(false));
+  addEventListener("blur", hold(false));
+
+  render();
+  poll();
+</script>
+</html>

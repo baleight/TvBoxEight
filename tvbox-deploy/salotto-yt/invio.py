@@ -3,6 +3,9 @@
 Ascolta sulla rete di casa (porta 7790). Accetta comandi solo da telefoni abbinati.
 Ci si abbina senza codici, ma solo mentre sulla TV è aperto "Invia dal telefono": vale per un
 telefono e al massimo 3 minuti. Il QR sulla TV porta alla pagina web, che apre l'app o la fa scaricare. L'app trova la TV provando la porta 7790 sul Wi-Fi (GET /chi).
+
+Sulla stessa porta giocano gli amici (/gioco, vedi giochi.py): non sono abbinati, hanno un gettone
+che vale solo per la partita e non dà accesso al resto.
 """
 import hashlib
 import hmac
@@ -20,11 +23,13 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlparse
 
+import giochi
 import telecomando
 
 PORT = 7790
 STORE = os.path.expanduser("~/.config/tvboxeight/telefoni.json")
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "invio.html")
+GAME_PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gioco.html")
 UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
 HEADERS = {"user-agent": "User-Agent", "referer": "Referer", "origin": "Origin", "cookie": "Cookie"}
 WINDOW_SECONDS, MAX_PHONES, MAX_HEIGHT = 180, 10, 1080
@@ -35,8 +40,7 @@ COMMANDS = {
 }
 
 
-class Refused(Exception):
-    """Richiesta non valida: il testo è mostrato sul telefono."""
+Refused = giochi.Refused  # richiesta non valida: il testo è mostrato sul telefono
 
 
 def home_address(ip):
@@ -152,6 +156,8 @@ class Invio:
         self.playlists = {}
         self.remote = telecomando.Telecomando()
         self.current = ("", "")  # (codice, indirizzo) dell'ultimo video mandato da un telefono
+        self.game = giochi.Impostore()
+        self.game_qr = {}  # ciò che la TV mostra per far entrare i giocatori
         try:
             with open(store, encoding="utf-8") as f:
                 self.phones = json.load(f)
@@ -226,6 +232,35 @@ class Invio:
         kind, _, token = (header or "").partition(" ")
         with self.lock:
             return kind == "Bearer" and self.digest(token.strip()) in self.phones
+
+    # ---- giochi
+    def game_tv(self, op, mode=None):
+        """Comandi del pannello "Giochi" sulla TV."""
+        if op == "apri":
+            self.mpv.cmd("stop")  # un video coprirebbe il pannello
+            code = self.game.open()
+            address = f"{my_address()}:{PORT}"
+            extra = {"code": code, "address": address, "qr": qr_rows(f"http://{address}/gioco#c={code}")}
+            wifi = giochi.read_wifi()
+            if wifi:
+                extra.update(wifi=wifi[0], wifi_qr=qr_rows(giochi.wifi_text(*wifi)))
+            with self.lock:
+                self.game_qr = extra
+        elif op == "chiudi":
+            return self.game.close()
+        elif op != "stato":
+            if self.game.action(giochi.TV, {"op": op, "mode": mode or None}) is None:
+                raise Refused("la partita è chiusa: riapri Giochi dal menu")
+        state = self.game.tv_state()
+        with self.lock:
+            return {**state, **self.game_qr} if state["open"] else state
+
+    def game_code(self, _data):
+        """Per l'app di un telefono abbinato: entra nella partita senza inquadrare il QR."""
+        code = self.game.current_code()
+        if not code:
+            raise Refused('sulla TV apri il menu e premi "Giochi"')
+        return {"ok": True, "code": code}
 
     # ---- riproduzione
     def play_link(self, data):
@@ -338,7 +373,12 @@ class Invio:
 def make_handler(inv):
     names = {"tvbox.local", socket.gethostname().lower(), socket.gethostname().lower() + ".local"}
     posts = {"/riproduci": inv.play_link, "/file": inv.play_file, "/comando": inv.command,
-             "/telecomando": inv.remote_control}
+             "/telecomando": inv.remote_control, "/gioco/codice": inv.game_code}
+    game_posts = ("/gioco/entra", "/gioco/azione")  # per i giocatori, che non sono abbinati
+
+    def bearer(header):
+        kind, _, token = (header or "").partition(" ")
+        return token.strip() if kind == "Bearer" else ""
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -378,6 +418,12 @@ def make_handler(inv):
             if self.path == "/":
                 with open(PAGE, "rb") as f:
                     return self.send(200, f.read(), "text/html")
+            if self.path.partition("?")[0] == "/gioco":
+                with open(GAME_PAGE, "rb") as f:
+                    return self.send(200, f.read(), "text/html")
+            if self.path == "/gioco/stato":
+                state = inv.game.player_state(bearer(self.headers.get("Authorization")))
+                return self.send(*((200, state) if state else (401, {"ok": False, "error": "non sei in partita"})))
             if self.path.partition("?")[0] == "/chi":
                 return self.send(200, inv.who(dict(parse_qsl(urlparse(self.path).query))))
             if self.path.startswith("/m/"):  # playlist per l'anteprima: il nome è casuale e segreto
@@ -396,7 +442,7 @@ def make_handler(inv):
             # Intestazione che un sito qualsiasi non può mandare senza permesso.
             if self.headers.get("X-TvBox") != "1":
                 return self.send(403, {"ok": False, "error": "vietato"})
-            if self.path != "/abbina":
+            if self.path != "/abbina" and self.path not in game_posts:
                 if self.path not in posts:
                     return self.send(404, {"ok": False, "error": "non trovato"})
                 if not inv.known(self.headers.get("Authorization")):
@@ -412,6 +458,11 @@ def make_handler(inv):
             except (ValueError, UnicodeDecodeError):
                 return self.send(400, {"ok": False, "error": "richiesta non valida"})
             try:
+                if self.path == "/gioco/entra":
+                    return self.send(200, inv.game.join(data))
+                if self.path == "/gioco/azione":
+                    r = inv.game.action(bearer(self.headers.get("Authorization")), data)
+                    return self.send(*((200, r) if r else (401, {"ok": False, "error": "non sei in partita"})))
                 self.send(200, inv.pair(data) if self.path == "/abbina" else posts[self.path](data))
             except Refused as ex:
                 self.send(200, {"ok": False, "error": str(ex)})

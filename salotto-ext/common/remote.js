@@ -105,6 +105,7 @@
     // Una sola icona: l'app scelta in Schermo > App telefono.
     // Web Video Caster: pagina ricevitore; trova il telefono e apre il suo lettore.
     cast: () => (settings.cast === "wvc" ? location.assign("http://www.cast2tv.app/") : openPairing()),
+    games: () => openGame(),
     castApp: () => { settings.cast = settings.cast === "wvc" ? "tvbox" : "wvc"; saveSettings(); },
     terminal: () => systemOp("terminal", null),
     kiosk: () => systemOp("kiosk", "Riavvio il browser…"),
@@ -152,7 +153,7 @@
     main: [
       { r: 240, items: ["back", "home", "search"] },
       { r: 385, items: ["subs", "history", "extra", "reload"] },
-      { r: 530, items: ["screen", "audio", "speed", "cast", "system"] },
+      { r: 530, items: ["screen", "audio", "speed", "cast", "games", "system"] },
     ],
     screen: [
       { r: 240, items: ["menuMain"] },
@@ -173,6 +174,7 @@
     screen: "Schermo", audio: "Sistema audio", speed: "Test internet",
     cast: () => (settings.cast === "wvc" ? "Web Video Caster" : "Invia dal telefono"),
     castApp: () => (settings.cast === "wvc" ? "App: Web Video Caster" : "App: TvBox Eight"), system: "Sistema",
+    games: "Giochi",
     terminal: "Terminale", kiosk: "Riavvia browser", suspend: "Riposo", reboot: "Riavvia PC", poweroff: "Spegni",
     menuMain: "Menu",
     player: () => (settings.mpv ? "Lettore: TV" : "Lettore: YouTube"),
@@ -349,10 +351,10 @@
     .cols .state { font-size: 34px; }
   `;
   // QR dai quadratini mandati dal mini PC: fondo bianco con il margine di 4 che serve a leggerlo.
-  function qrSvg(rows) {
+  function qrSvg(rows, label = "Codice QR per collegare il telefono") {
     const size = rows.length + 8;
     const path = rows.map((row, y) => [...row].map((c, x) => (c === "#" ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join("")).join("");
-    return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="Codice QR per collegare il telefono">
+    return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="${label}">
       <rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
   }
   const tvOp = (op) => chrome.runtime.sendMessage({ type: "tv", op }).catch((e) => ({ ok: false, error: String(e) }));
@@ -399,6 +401,129 @@
     mount(kbHost);
     setKeysMode(true);
     root.querySelector("button").focus();
+  }
+
+  // ---------- Giochi: Impostore ----------
+  // La partita vive sul mini PC (giochi.py): qui si mostra e si comanda. Indietro nasconde il
+  // pannello senza chiudere la partita, che si riprende riaprendo "Giochi"; la chiude "Termina".
+  const GAME_CSS = `
+    .panel { box-sizing: border-box; width: 940px; }
+    p { margin: 0 0 12px; font-size: 24px; font-weight: 400; color: var(--muted); }
+    b { color: var(--text); }
+    .cols { display: flex; align-items: flex-start; gap: 26px; margin-bottom: 8px; }
+    .qr { flex: none; width: 230px; text-align: center; font-size: 21px; color: var(--muted); font-weight: 400; }
+    .qr svg { width: 230px; height: 230px; border-radius: 12px; stroke: none; margin-bottom: 8px; }
+    .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .big { margin: 18px 0; font-size: 44px; line-height: 1.2; color: var(--accent); overflow-wrap: anywhere; }
+    ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    li { padding: 4px 16px; border-radius: 999px; background: var(--button); font-size: 24px; }
+    li.away { opacity: .4; }
+    .keys { grid-template-columns: repeat(3, 1fr); font-size: 26px; margin-top: 16px; }
+    .two { grid-column: span 2; }
+    button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
+    button.on:focus, :host(:not(.keys)) button.on:hover { outline-color: #fff; }
+    button.armed, button.armed:hover, button.armed:focus { background: var(--danger); color: #fff; }
+    #e { min-height: 30px; margin: 12px 0 0; color: var(--text); }
+  `;
+  const GAME_MODES = {
+    facile: ["Facile", "l'impostore riceve un aiuto e sa di esserlo."],
+    confusa: ["Confusing", "l'impostore riceve una parola simile e non sa di esserlo."],
+    difficile: ["Difficile", "l'impostore non riceve niente e sa di esserlo."],
+  };
+  const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const gameOp = (cmd, mode) => chrome.runtime.sendMessage({ type: "tv", op: "game", cmd, mode })
+    .catch((e) => ({ ok: false, error: String(e) }));
+
+  function gameHtml(s, join, sure) {
+    const present = s.players.filter((p) => !p.away).length;
+    const people = s.players.length
+      ? `<ul>${s.players.map((p) => `<li class="${p.away ? "away" : ""}">${esc(p.name)}${p.host ? " ★" : ""}</li>`).join("")}</ul>`
+      : "<p>Ancora nessuno.</p>";
+    const modes = Object.entries(GAME_MODES).map(([id, [name]]) =>
+      `<button data-k="modo" data-m="${id}" class="${s.mode === id ? "on" : ""}">${name}</button>`).join("");
+    const end = `<button data-k="chiudi" class="${sure === "chiudi" ? "armed" : ""}">${sure === "chiudi" ? "Sicuro? Premi OK" : "Termina la partita"}</button>`;
+    const pick = `<p><b>${GAME_MODES[s.mode][0]}:</b> ${GAME_MODES[s.mode][1]}</p>`;
+    const qr = (rows, label, text) => (rows?.length ? `<div class="qr">${qrSvg(rows, label)}${text}</div>` : "");
+    let body, keys;
+    if (s.phase === "attesa") {
+      const codes = qr(join.wifi_qr, "Codice QR per entrare nel Wi-Fi", `1. Entra nel Wi-Fi<br><b>${esc(join.wifi)}</b>`)
+        + qr(join.qr, "Codice QR per entrare nella partita", join.wifi_qr?.length ? "2. Entra nella partita" : "Entra nella partita");
+      body = `<div class="cols">${codes}<div class="who">
+          <p>Inquadra ${join.wifi_qr?.length ? "i codici" : "il codice"} con la fotocamera del telefono. Serve lo stesso Wi-Fi della TV.</p>
+          <p>Senza fotocamera: <b>${esc(join.address)}/gioco#c=${esc(join.code)}</b></p>
+          <p>Giocatori (${present}):</p>${people}</div></div>${pick}`;
+      keys = `${modes}<button data-k="avvia" class="two">${present < s.min ? `Servono ${s.min} giocatori` : "Inizia"}</button>${end}`;
+    } else if (s.phase === "round") {
+      body = `<p>Round ${s.round} · modalità ${GAME_MODES[s.mode][0].toLowerCase()}</p>
+        <p>Sul telefono tieni premuta la carta per vedere la tua parola. A turno dite una parola che c'entra, senza svelarla.</p>
+        <div class="big">Inizia a parlare: ${esc(s.first)}</div>${people}`;
+      keys = `<button data-k="svela" class="two ${sure === "svela" ? "armed" : ""}">${sure === "svela" ? "Sicuro? Premi OK" : "Svela l'impostore"}</button>${end}`;
+    } else {
+      const r = s.reveal;
+      const had = r.mode === "facile" ? `Aveva l'aiuto: <b>${esc(r.had)}</b>`
+        : r.mode === "confusa" ? `Aveva la parola: <b>${esc(r.had)}</b>` : "Non aveva nessuna parola.";
+      body = `<div class="big">${r.impostor ? "L'impostore era " + esc(r.impostor) : "L'impostore è uscito dalla partita"}</div>
+        <p>La parola era: <b>${esc(r.word)}</b>. ${had}</p>${people}${pick}`;
+      keys = `${modes}<button data-k="avvia" class="two">Altro round</button>${end}`;
+    }
+    return `<h1>Impostore</h1>${body}<div class="keys">${keys}</div><p id="e" role="status"></p>`;
+  }
+
+  async function openGame() {
+    const join = await gameOp("apri");
+    if (!join?.ok) { toast("Non riuscito: " + (join?.error || "servizio non raggiungibile"), 6000, "warn"); return; }
+    closeMenu(); closeKeyboard();
+    kbHost = document.createElement("salotto-game");
+    kbRoot = kbHost.attachShadow({ mode: "closed" });
+    const root = kbRoot;
+    root.innerHTML = `<style>${KB_CSS}${GAME_CSS}</style><div class="wrap"><div class="panel"></div></div>`;
+    const panel = root.querySelector(".panel");
+    let drawn = "", sure = null, sureTimer = 0, state = join;
+    const draw = (first) => {
+      const key = JSON.stringify([state.phase, state.round, state.mode, state.players, sure]);
+      if (key === drawn) return;
+      drawn = key;
+      const b = root.activeElement, error = root.getElementById("e")?.textContent || "";
+      const focused = b && `[data-k="${b.dataset.k}"]` + (b.dataset.m ? `[data-m="${b.dataset.m}"]` : "");
+      panel.innerHTML = gameHtml(state, join, sure);
+      root.getElementById("e").textContent = error;
+      if (first) root.querySelector('[data-k="avvia"], [data-k="svela"]')?.focus();
+      else if (focused) (root.querySelector(focused) || root.querySelector("button"))?.focus();
+    };
+    const take = (s) => {
+      if (kbRoot !== root) return;
+      if (s?.ok && s.open) { state = s; draw(); }
+      else if (s?.ok) { ended = true; closeKeyboard(); toast("Partita terminata", 4000, "games"); }
+      else root.getElementById("e").textContent = "Non riuscito: " + (s?.error || "servizio non raggiungibile");
+    };
+    let ended = false;
+    const timer = setInterval(async () => take(await gameOp("stato")), 1500);
+    kbClosed = () => {
+      clearInterval(timer); clearTimeout(sureTimer);
+      if (!ended) toast("Partita in pausa: riapri Giochi dal menu per continuare", 5000, "games");
+    };
+    panel.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const k = b.dataset.k;
+      // Svela e Termina chiedono una seconda pressione: una per sbaglio rovinerebbe il round.
+      if ((k === "svela" || k === "chiudi") && sure !== k) {
+        sure = k;
+        clearTimeout(sureTimer);
+        sureTimer = setTimeout(() => { sure = null; draw(); }, 5000);
+        draw();
+        return;
+      }
+      sure = null;
+      root.getElementById("e").textContent = "";
+      const r = await gameOp(k, b.dataset.m);
+      if (k === "chiudi" && r?.ok) { ended = true; if (kbRoot === root) closeKeyboard(); toast("Partita terminata", 4000, "games"); return; }
+      take(r);
+    });
+    applyFit();
+    mount(kbHost);
+    setKeysMode(true);
+    draw(true); // dopo mount: fuori dalla pagina il fuoco non si può dare
   }
 
   function openKeyboard() {

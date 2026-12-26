@@ -16,8 +16,10 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.IOException;
+import org.json.JSONException;
+import org.json.JSONObject;
 
-/** Collegamento automatico alla TV, invio di un link incollato e accesso al player. */
+/** Collegamento automatico alla TV, invio di un link incollato, accesso al player e ai giochi. */
 public class MainActivity extends Activity {
     static final int ACCENT = 0xFFFFB224, ON_ACCENT = 0xFF1A1200, BUTTON = 0xFF282C34, MUTED = 0xFFB4BAC6;
     private Tv tv;
@@ -172,6 +174,9 @@ public class MainActivity extends Activity {
         Button remote = button("Telecomando", true);
         box.addView(remote, top(20));
         remote.setOnClickListener(v -> startActivity(new Intent(this, RemoteActivity.class)));
+        Button games = button("Giochi", false);
+        box.addView(games, top(12));
+        games.setOnClickListener(v -> openGame(games));
         label(box, "Da un'altra app scegli TvBoxEight in \"Condividi\" o \"Apri con\", oppure incolla qui un link.", 16);
         EditText link = field(box, "Link del video", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         link.setId(R_LINK);
@@ -194,6 +199,31 @@ public class MainActivity extends Activity {
             build();
             connect();
         });
+    }
+
+    /** Entra nella partita aperta sulla TV: il telefono abbinato non ha bisogno di inquadrare il QR. */
+    private void openGame(Button b) {
+        b.setEnabled(false);
+        message.setText("Cerco la partita sulla TV…");
+        new Thread(() -> {
+            String code = null, error;
+            try {
+                JSONObject r = tv.post("/gioco/codice", new JSONObject());
+                if (r.optBoolean("ok")) code = r.optString("code");
+                error = r.optString("error", "risposta della TV non valida");
+                if (error.equals("non trovato")) error = "i giochi richiedono la versione 1.12.0 anche sul mini PC: va aggiornato";
+            } catch (JSONException e) {
+                error = "risposta della TV non valida";
+            }
+            String found = code, text = "Non riuscito: " + error + ".";
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                b.setEnabled(true);
+                message.setText(found == null ? text : "");
+                if (found != null) startActivity(new Intent(this, GameActivity.class)
+                        .putExtra(GameActivity.ADDRESS, tv.address()).putExtra(GameActivity.CODE, found));
+            });
+        }).start();
     }
 
     private LinearLayout.LayoutParams top(int margin) {

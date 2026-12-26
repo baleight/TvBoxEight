@@ -20,13 +20,14 @@ import time
 
 FLAG = "/etc/tvboxeight/sospensione"
 PROVEN = "/var/lib/tvboxeight/sospensione-provata"
-IDLE = 30 * 60          # senza telecomando né audio
+IDLE = 30 * 60          # senza telecomando, audio né partita in corso
 IDLE_TV_OFF = 5 * 60    # se la TV risulta spenta o scollegata
 GRACE = 5 * 60          # dopo un risveglio, tempo per fare qualcosa
 JOBS = ["tvbox-notte", "apt-daily", "apt-daily-upgrade"]
 EVENT = struct.Struct("llHHi")
 EV_KEY, EV_REL = 1, 2
 REMOTE = ("1915", "1025")  # dongle dell'air mouse
+GAME = "/tmp/tvboxeight-gioco"  # lo aggiorna salotto-yt finché i telefoni giocano (giochi.py)
 
 
 def read(path):
@@ -114,6 +115,14 @@ def sound():
     return any(read(p).startswith("state: RUNNING") for p in glob.glob("/proc/asound/card*/pcm*p/sub*/status"))
 
 
+def playing(path=GAME):
+    """Partita in corso: non c'è audio e nessuno tocca il telecomando, ma il mini PC serve."""
+    try:
+        return abs(time.time() - os.lstat(path).st_mtime) < 120
+    except OSError:
+        return False
+
+
 def ssh_open(tables=("/proc/net/tcp", "/proc/net/tcp6")):
     for t in tables:
         for line in read(t).splitlines()[1:]:
@@ -159,7 +168,7 @@ def service():
         if slept() - seen > 1:  # appena risvegliato, da chiunque
             seen, act.woke = slept(), now
             allow_wakeup()
-        if sound():
+        if sound() or playing():
             act.last = now
         if not os.path.exists(FLAG) or not must_sleep(now - act.last, now - act.woke, tv_on(), ssh_open() or working()):
             continue

@@ -38,7 +38,7 @@ import org.json.JSONObject;
 
 /** Trova il mini PC sul Wi-Fi e gli parla. I metodi di rete vanno chiamati fuori dal thread principale. */
 class Tv {
-    private static final int PORT = 7790;
+    static final int PORT = 7790;
     private static final String WIFI = "(wlan|swlan|ap|eth)\\d.*";
     private final SharedPreferences prefs;
 
@@ -136,9 +136,14 @@ class Tv {
         return f == null || !f.proven ? null : request(last, path, null, prefs.getString("token", null), 4000);
     }
 
+    /** Ultimo indirizzo a cui la TV ha risposto. */
+    String address() {
+        return prefs.getString("address", "tvbox.local");
+    }
+
     /** Indirizzo completo di una risorsa della TV. */
     String url(String path) {
-        return "http://" + prefs.getString("address", "tvbox.local") + ":" + PORT + path;
+        return "http://" + address() + ":" + PORT + path;
     }
 
     private boolean pair(String address) {

@@ -468,6 +468,11 @@ class Handler(BaseHTTPRequestHandler):
                    "/pair-close": phone.close_window, "/unpair": phone.unpair_all}.get(u.path)
         if pairing:
             return self.reply(pairing())
+        if u.path == "/gioco":
+            try:
+                return self.reply(phone.game_tv(q.get("op", ""), q.get("mode")))
+            except invio.Refused as e:
+                return self.reply({"ok": False, "error": str(e)})
         if u.path.startswith("/m/"):
             body = phone.playlists.get(u.path[3:].removesuffix(".m3u8"))
             if body is None:
