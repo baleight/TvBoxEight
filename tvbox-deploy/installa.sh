@@ -37,6 +37,9 @@ done
 install -m 755 -o "$UTENTE" -g "$UTENTE" "$QUI/tvbox-deploy/kiosk.sh" "$CASA/kiosk.sh"
 install -m 755 "$QUI/tvbox-deploy/tvbox-aggiorna" "$QUI/tvbox-deploy/tvbox-energia" /usr/local/sbin/
 command -v ethtool >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q ethtool </dev/null
+# Il QR di "Invia dal telefono" è un di più: se non si installa, l'aggiornamento va avanti lo stesso.
+command -v qrencode >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q qrencode </dev/null ||
+  echo "qrencode non installato: la TV non mostrerà il QR." >&2
 sh "$QUI/tvbox-deploy/setup-sistema.sh"
 cat > /etc/systemd/system/tvbox-energia.service <<'UNIT'
 [Unit]

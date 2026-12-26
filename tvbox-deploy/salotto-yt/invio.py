@@ -2,7 +2,7 @@
 
 Ascolta sulla rete di casa (porta 7790). Accetta comandi solo da telefoni abbinati.
 Ci si abbina senza codici, ma solo mentre sulla TV è aperto "Invia dal telefono": vale per un
-telefono e al massimo 3 minuti. L'app trova la TV provando la porta 7790 sul Wi-Fi (GET /chi).
+telefono e al massimo 3 minuti. Il QR sulla TV porta alla pagina web, che apre l'app o la fa scaricare. L'app trova la TV provando la porta 7790 sul Wi-Fi (GET /chi).
 """
 import hashlib
 import hmac
@@ -70,6 +70,16 @@ def my_mac():
             return f.read().strip()
     except (OSError, StopIteration, IndexError):
         return ""
+
+
+def qr_rows(text):
+    """Quadratini del QR, una riga per stringa ("#" = scuro). [] se qrencode non c'è: ci si abbina lo stesso."""
+    try:
+        out = subprocess.run(["qrencode", "-t", "ASCII", "-m", "0", "-o", "-", text],
+                             capture_output=True, text=True, check=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [line[::2] for line in out.splitlines()]  # ogni quadratino è largo due caratteri
 
 
 def check_url(url):
@@ -159,7 +169,9 @@ class Invio:
     def open_window(self):
         with self.lock:
             self.open_until, self.last_paired = time.time() + WINDOW_SECONDS, None
-            return {"ok": True, "address": f"{my_address()}:{PORT}", "phones": len(self.phones)}
+            address = f"{my_address()}:{PORT}"
+            return {"ok": True, "address": address, "phones": len(self.phones),
+                    "qr": qr_rows(f"http://{address}/#app")}
 
     def window_status(self):
         with self.lock:

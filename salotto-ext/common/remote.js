@@ -344,7 +344,17 @@
     b { color: var(--text); }
     .state { margin: 26px 0; font-size: 42px; color: var(--accent); }
     .keys { grid-template-columns: 1fr 1fr; font-size: 27px; margin-top: 24px; }
+    .cols { display: flex; align-items: center; gap: 28px; }
+    .cols svg { flex: none; width: 320px; height: 320px; border-radius: 14px; stroke: none; }
+    .cols .state { font-size: 34px; }
   `;
+  // QR dai quadratini mandati dal mini PC: fondo bianco con il margine di 4 che serve a leggerlo.
+  function qrSvg(rows) {
+    const size = rows.length + 8;
+    const path = rows.map((row, y) => [...row].map((c, x) => (c === "#" ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join("")).join("");
+    return `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="Codice QR per collegare il telefono">
+      <rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+  }
   const tvOp = (op) => chrome.runtime.sendMessage({ type: "tv", op }).catch((e) => ({ ok: false, error: String(e) }));
 
   async function openPairing() {
@@ -354,11 +364,14 @@
     kbHost = document.createElement("salotto-pair");
     kbRoot = kbHost.attachShadow({ mode: "closed" });
     const root = kbRoot;
+    const qr = r.qr?.length ? qrSvg(r.qr) : "";
     root.innerHTML = `<style>${KB_CSS}${PAIR_CSS}</style><div class="wrap"><div class="panel">
       <h1>Invia dal telefono</h1>
-      <p>Apri l'app <b>TvBoxEight</b> sul telefono, collegato allo stesso Wi-Fi: si collega da sola.</p>
+      <div class="cols">${qr}<div>
+      <p>${qr ? "Inquadra il codice con la fotocamera del telefono, oppure apri" : "Apri"} l'app <b>TvBoxEight</b>: si collega da sola. Il telefono deve usare lo stesso Wi-Fi.</p>
       <div class="state" id="s" role="status">Aspetto il telefono…</div>
       <p>Senza app, apri nel browser del telefono: <b id="a"></b></p>
+      </div></div>
       <p id="n"></p>
       <div class="keys"><button data-k="close">Chiudi</button><button data-k="unpair">Scollega tutti i telefoni</button></div>
     </div></div>`;

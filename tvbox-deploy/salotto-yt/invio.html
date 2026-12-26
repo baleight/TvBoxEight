@@ -14,12 +14,23 @@
   button { font: 600 17px system-ui, sans-serif; padding: 14px 10px; border: 0; border-radius: 12px; background: #282c34; color: inherit; }
   button:disabled { opacity: .5; }
   .main { width: 100%; margin-top: 14px; background: #ffb224; color: #1a1200; }
+  .btn { display: block; margin: 14px 0; padding: 14px 10px; border-radius: 12px; background: #282c34; color: inherit;
+         font-weight: 600; text-align: center; text-decoration: none; }
+  .btn.main { box-sizing: border-box; background: #ffb224; color: #1a1200; }
+  #web { width: 100%; }
   .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 24px; }
   #msg { min-height: 26px; margin-top: 16px; color: #f5f6f8; overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
 </style>
 <h1>TvBoxEight</h1>
 <p id="pair" hidden>Sulla TV apri il menu e premi "Invia dal telefono": questa pagina si collega da sola.</p>
+<div id="app" hidden>
+  <p>Il telefono deve usare lo stesso Wi-Fi della TV, e sulla TV deve restare aperto "Invia dal telefono".</p>
+  <a class="btn main" id="open">Apri l'app e collega</a>
+  <a class="btn" href="https://github.com/baleight/TvBoxEight/releases/latest/download/TvBoxEight.apk">Scarica l'app</a>
+  <p>Dopo l'installazione inquadra di nuovo il codice sulla TV.</p>
+  <button type="button" id="web">Usa senza app</button>
+</div>
 <form id="send" hidden>
   <p>Incolla il link diretto di un video (.m3u8, .mp4): parte sulla TV.</p>
   <label for="url">Link del video</label>
@@ -35,7 +46,15 @@
   const $ = (id) => document.getElementById(id);
   const say = (t) => { $("msg").textContent = t; };
   let token = localStorage.getItem("token");
-  const show = () => { $("pair").hidden = !!token; $("send").hidden = !token; };
+  // "#app" = si arriva dal QR: prima si sceglie, perché la TV accetta un solo telefono e serve all'app.
+  let choosing = location.hash === "#app";
+  const show = () => {
+    $("app").hidden = !choosing;
+    $("pair").hidden = choosing || !!token;
+    $("send").hidden = choosing || !token;
+  };
+  $("open").href = "tvboxeight://abbina?a=" + location.hostname;
+  $("web").onclick = () => { choosing = false; show(); connect(); };
   async function post(path, body) {
     try {
       const r = await fetch(path, { method: "POST", body: JSON.stringify(body),
@@ -46,7 +65,7 @@
   }
   // Aspetta che sulla TV sia aperto "Invia dal telefono", poi si abbina.
   async function connect() {
-    if (token) return;
+    if (token || choosing) return;
     try {
       if ((await (await fetch("/chi")).json()).ready) {
         const r = await post("/abbina", { name: "Browser" });

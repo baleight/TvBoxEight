@@ -59,6 +59,8 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 3. Sulla TV apri il menu e premi **Invia dal telefono**.
 4. Apri l'app: trova la TV e si collega. Si fa una volta sola per telefono.
 
+In alternativa, dalla versione 1.11.0, inquadra con la fotocamera il codice QR che compare sulla TV: si apre una pagina da cui scaricare l'app oppure aprirla e collegarla a quel mini PC.
+
 Da quel momento, in un'altra app scegli **Condividi** o **Apri con**, poi **TvBoxEight**. Il video parte sulla TV e sul telefono si apre il player.
 
 Per l'anteprima il telefono scarica lo stesso video, quindi usa Wi-Fi e batteria finché il player è aperto. Se un sito non permette di aprirlo due volte, l'anteprima manca ma il cursore funziona. Il cursore richiede la versione 1.9.0 anche sul mini PC.

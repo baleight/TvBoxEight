@@ -16,7 +16,7 @@ B=$CASA/salotto-build
 echo "== 1. programmi"
 apt-get update -q </dev/null
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q cage wlr-randr chromium chromium-sandbox i965-va-driver vainfo \
-  pipewire pipewire-pulse wireplumber mpv foot fonts-noto keyd ethtool avahi-daemon python3-requests openssl curl </dev/null
+  pipewire pipewire-pulse wireplumber mpv foot fonts-noto keyd ethtool avahi-daemon python3-requests openssl curl qrencode </dev/null
 curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
 chmod 755 /usr/local/bin/yt-dlp
 usermod -aG video,render,audio,input "$UTENTE"

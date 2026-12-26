@@ -66,12 +66,23 @@ class Tv {
         prefs.edit().remove("token").apply();
     }
 
+    /** Indirizzo ammesso da un link di abbinamento: solo la rete di casa, perché il link può venire da chiunque. */
+    static boolean homeAddress(String a) {
+        return a != null && (a.equals("tvbox.local") || a.matches("(10(\\.\\d{1,3}){3}|(192\\.168|169\\.254|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2})"));
+    }
+
     /** Cerca la TV e si abbina appena sulla TV è aperto "Invia dal telefono". Riprova finché non è fermato. */
     boolean connect(Consumer<String> progress, BooleanSupplier stopped) {
+        return connect(null, progress, stopped);
+    }
+
+    /** Come sopra; con target (dal QR) si collega a quella TV, anche se il telefono era abbinato a un'altra. */
+    boolean connect(String target, Consumer<String> progress, BooleanSupplier stopped) {
         progress.accept("Cerco la TV sul Wi-Fi…");
         while (!stopped.getAsBoolean()) {
-            Found f = find();
+            Found f = target == null ? find() : who(target, 3000);
             while (f != null && !stopped.getAsBoolean()) {
+                if (f.proven) prefs.edit().putString("address", f.address).apply();
                 if (f.proven || f.ready && pair(f.address)) return true;
                 progress.accept("TV trovata.\n\nSulla TV apri il menu e premi \"Invia dal telefono\": mi collego da solo.");
                 if (!pause()) return false;
@@ -134,7 +145,8 @@ class Tv {
         try {
             JSONObject r = request(address, "/abbina", new JSONObject().put("name", Build.MANUFACTURER + " " + Build.MODEL), null, 6000);
             if (r == null || !r.optBoolean("ok")) return false;
-            prefs.edit().putString("address", address).putString("token", r.getString("token")).apply();
+            // il mac è della TV di prima: quello nuovo arriva alla prossima ricerca
+            prefs.edit().putString("address", address).putString("token", r.getString("token")).remove("mac").apply();
             return true;
         } catch (JSONException e) {
             return false;

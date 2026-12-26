@@ -1,6 +1,7 @@
 package it.tvboxeight;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -23,6 +24,7 @@ public class MainActivity extends Activity {
     private TextView message;
     private volatile Thread connecting;
     static volatile boolean visible;
+    private String target; // TV indicata dal QR, finché non è collegata
     private LinearLayout banner;
     private Release update;
 
@@ -32,6 +34,26 @@ public class MainActivity extends Activity {
         tv = new Tv(this);
         build();
         UpdateJob.schedule(this);
+        if (state == null) readLink(getIntent().getData());
+    }
+
+    /** tvboxeight://abbina?a=indirizzo, aperto dalla pagina del QR. */
+    private void readLink(Uri link) {
+        if (link == null || !"tvboxeight".equals(link.getScheme())) return;
+        String address = link.getQueryParameter("a");
+        if (!Tv.homeAddress(address)) return;
+        if (!tv.paired()) {
+            target = address;
+            return;
+        }
+        new AlertDialog.Builder(this)
+            .setMessage("Questo telefono è già collegato a una TV. Vuoi collegarlo a quella del codice QR? Se è la stessa non cambia niente.")
+            .setPositiveButton("Collega", (d, w) -> {
+                target = address;
+                connect();
+            })
+            .setNegativeButton("Annulla", null)
+            .show();
     }
 
     @Override
@@ -39,7 +61,7 @@ public class MainActivity extends Activity {
         super.onStart();
         visible = true;
         if (tv.paired() != (findViewById(R_LINK) != null)) build();
-        if (!tv.paired()) connect();
+        if (target != null || !tv.paired()) connect();
         if (update == null) checkUpdate();
     }
 
@@ -97,13 +119,15 @@ public class MainActivity extends Activity {
     }
 
     private void connect() {
+        String to = target;
         Thread t = new Thread(() -> {
             Thread me = Thread.currentThread();
-            boolean ok = tv.connect(s -> runOnUiThread(() -> {
+            boolean ok = tv.connect(to, s -> runOnUiThread(() -> {
                 if (connecting == me) message.setText(s);
             }), () -> connecting != me);
             if (ok) runOnUiThread(() -> {
                 if (isDestroyed()) return;
+                target = null;
                 build();
                 message.setText("Collegato alla TV.");
             });
@@ -166,6 +190,7 @@ public class MainActivity extends Activity {
         box.addView(forget, top(24));
         forget.setOnClickListener(v -> {
             tv.forget();
+            target = null;
             build();
             connect();
         });
