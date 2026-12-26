@@ -20,13 +20,21 @@
     "#movie_player",
   ].join(",");
 
+  // Riquadro di un video: per le frecce è una fermata sola (niente canale, minuti, tre puntini).
+  const CARD = "yt-lockup-view-model, ytd-video-renderer, ytd-grid-video-renderer, " +
+    "ytd-compact-video-renderer, ytd-playlist-video-renderer";
+  const cardOf = (el) => el.closest("ytd-rich-item-renderer") || el.closest(CARD);
+
   // Un solo candidato per video: tieni l'elemento più grande (di solito la miniatura).
   function candidates() {
     const byKey = new Map();
     for (const el of document.querySelectorAll(SELECTOR)) {
-      if (!S.isVisible(el)) continue;
-      const href = el.getAttribute("href");
-      const key = href && href.startsWith("/watch") ? href.split("&")[0] : el;
+      const card = cardOf(el);
+      // Riquadro uscito in parte sopra lo schermo: conta ancora la miniatura, non il titolo rimasto.
+      if (!S.isVisible(el, card ? innerHeight : 0)) continue;
+      const href = el.getAttribute("href") || "";
+      if (card && !/^\/(watch|playlist)/.test(href)) continue;
+      const key = card || (href.startsWith("/watch") ? href.split("&")[0] : el);
       const r = el.getBoundingClientRect();
       const area = r.width * r.height;
       const prev = byKey.get(key);
@@ -73,8 +81,17 @@
     // Nel campo di ricerca sinistra/destra spostano il cursore nel testo.
     if (act && act.tagName === "INPUT" && (dir === "left" || dir === "right")) return false;
 
-    const list = candidates();
+    let list = candidates();
     const cur = current();
+    // Da un video, di lato si va solo a ciò che sta davvero di lato. A destra solo sulla stessa
+    // riga: dopo l'ultimo video non si salta alla barra in alto.
+    if (cur && (dir === "left" || dir === "right") && cardOf(cur)) {
+      const c = cur.getBoundingClientRect();
+      list = list.filter((el) => {
+        const r = el.getBoundingClientRect();
+        return dir === "left" ? r.right <= c.left + 2 : r.left >= c.right - 2 && r.top < c.bottom && r.bottom > c.top;
+      });
+    }
     const next = cur ? S.pickNext(cur, list, dir) : firstInView(list);
     if (next) { S.focusEl(next); last = next; marking = true; anchor = null; return true; }
     // Niente in quella direzione: scorri la pagina (YouTube carica altri video).

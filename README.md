@@ -15,7 +15,7 @@ Trasforma un vecchio mini PC con Debian in un lettore per la TV: YouTube si usa 
 La versione 1.8.0 è la prima pubblica. Prima di usarla è giusto sapere che cosa è stato provato.
 
 - **Provato sul mini PC, nelle versioni precedenti:** YouTube con il telecomando, riproduzione con mpv, menu, audio e test di internet.
-- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall, l'installazione da zero e i giochi (1.12.0).
+- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall, l'installazione da zero e i giochi (Impostore dalla 1.12.0, Crono Mania dalla 1.13.0).
 - **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra, i codici QR dei giochi inquadrati da un telefono.
 
 Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEight/issues) con il modello del mini PC o del telefono e ciò che è successo.
@@ -37,7 +37,7 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 - Mette in pausa il video, va avanti e indietro e lo chiude.
 
 **Con gli amici**
-- Giochi di società sulla TV, ognuno con il suo telefono: si entra inquadrando un codice QR. Il primo gioco è [Impostore](#giochi).
+- Giochi di società sulla TV, ognuno con il suo telefono: si entra inquadrando un codice QR. Ci sono [Impostore e Crono Mania](#giochi).
 
 **Da solo**
 - App e mini PC si aggiornano dalle versioni pubblicate qui.
@@ -74,15 +74,15 @@ Per l'anteprima il telefono scarica lo stesso video, quindi usa Wi-Fi e batteria
 
 ## Giochi
 
-Dalla versione 1.12.0, sul mini PC e nell'app. Servono almeno 3 giocatori, al massimo 12.
+Dalla versione 1.12.0, sul mini PC e nell'app. Si gioca al massimo in 12; i giochi si fanno nella stessa sala, quindi per cambiare gioco nessuno deve rientrare.
 
 1. Sulla TV apri il menu e premi **Giochi**.
 2. Ogni giocatore inquadra con la fotocamera il codice QR della partita, scrive il suo nome ed entra. Con Android si può giocare dall'app, con un iPhone o senza app dal browser. Chi ha già l'app collegata alla TV preme **Giochi** nell'app.
-3. Scegli la modalità e premi **Inizia**, con il telecomando della TV o dal telefono di chi è entrato per primo (ha una stella accanto al nome).
+3. Scegli il gioco e la modalità e premi **Inizia**, con il telecomando della TV o dal telefono di chi è entrato per primo (ha una stella accanto al nome).
 
 ### Impostore
 
-Tutti ricevono sul telefono la stessa parola, per esempio *Cena*. Uno solo, l'impostore, no. Per vedere la propria carta si tiene premuto: così chi è seduto accanto non la legge.
+Servono almeno 3 giocatori. Tutti ricevono sul telefono la stessa parola, per esempio *Cena*. Uno solo, l'impostore, no. Per vedere la propria carta si tiene premuto: così chi è seduto accanto non la legge.
 
 | Modalità | Cosa riceve l'impostore |
 |---|---|
@@ -95,6 +95,19 @@ La TV indica chi parla per primo. A turno ognuno dice una parola che c'entra con
 Il tasto Indietro nasconde il pannello senza chiudere la partita: per riprenderla riapri **Giochi**. La partita si chiude con **Termina la partita**, o da sola dopo 10 minuti con il pannello chiuso.
 
 Le parole sono in `tvbox-deploy/salotto-yt/parole.json`: ogni riga ha parola, aiuto e parola simile, e si possono aggiungere o cambiare.
+
+### Crono Mania
+
+Dalla versione 1.13.0. Servono almeno 2 giocatori. La TV mostra un evento, per esempio *Scoperta dell'America*, e ognuno indovina l'anno dal telefono prima che scada il tempo: 10, 20 o 30 secondi, a scelta.
+
+| Modalità | Sul telefono | Punti |
+|---|---|---|
+| Facile | Quattro anni tra cui scegliere | 1 a chi indovina |
+| Difficile | Un campo in cui scrivere l'anno | 3 all'anno esatto, 2 a chi va più vicino di tutti, 1 a chi sbaglia di 10 anni al massimo |
+
+La risposta inviata non si cambia. Quando il tempo scade, o appena tutti hanno risposto, la TV mostra l'anno giusto e la classifica; dopo qualche secondo parte la domanda successiva. Una partita dura 10 domande, poi vince chi ha più punti. In difficile i punti non si sommano, vale il migliore; "il più vicino" conta solo se rispondono almeno in due.
+
+Gli eventi sono in `tvbox-deploy/salotto-yt/eventi.json`, ognuno con il suo anno (solo dopo Cristo): si possono aggiungere o correggere.
 
 ### Codice QR del Wi-Fi
 
@@ -170,7 +183,7 @@ Una volta attivo, il mini PC si sospende dopo 30 minuti senza telecomando né au
 | Sistema audio | Toglie il muto e riavvia l'audio HDMI se è sparito |
 | Test internet | Misura velocità e ritardo |
 | Invia dal telefono | Collega un telefono. In **Schermo** puoi sostituirlo con Web Video Caster |
-| Giochi | Apre una partita di [Impostore](#giochi) e mostra i codici QR per entrare |
+| Giochi | Apre la sala dei [giochi](#giochi) (Impostore, Crono Mania) e mostra i codici QR per entrare |
 | Sistema | Terminale, riavvio del browser, riposo, riavvio e spegnimento |
 
 Durante un video: OK mette in pausa, sinistra e destra saltano 10 secondi, su e giù un minuto, Indietro torna a YouTube.

@@ -19,10 +19,11 @@
   const isYouTube = location.host.endsWith("youtube.com");
 
   // ---------- Navigazione spaziale generica ----------
-  function isVisible(el) {
+  // above: quanti px sopra lo schermo accettare ancora.
+  function isVisible(el, above = 0) {
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) return false;
-    if (r.bottom < 0 || r.top > innerHeight * 3 || r.right < 0 || r.left > innerWidth) return false;
+    if (r.bottom < -above || r.top > innerHeight * 3 || r.right < 0 || r.left > innerWidth) return false;
     const s = getComputedStyle(el);
     return s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0";
   }
@@ -403,7 +404,7 @@
     root.querySelector("button").focus();
   }
 
-  // ---------- Giochi: Impostore ----------
+  // ---------- Giochi: Impostore e Crono Mania ----------
   // La partita vive sul mini PC (giochi.py): qui si mostra e si comanda. Indietro nasconde il
   // pannello senza chiudere la partita, che si riprende riaprendo "Giochi"; la chiude "Termina".
   const GAME_CSS = `
@@ -411,39 +412,66 @@
     p { margin: 0 0 12px; font-size: 24px; font-weight: 400; color: var(--muted); }
     b { color: var(--text); }
     .cols { display: flex; align-items: flex-start; gap: 26px; margin-bottom: 8px; }
-    .qr { flex: none; width: 230px; text-align: center; font-size: 21px; color: var(--muted); font-weight: 400; }
-    .qr svg { width: 230px; height: 230px; border-radius: 12px; stroke: none; margin-bottom: 8px; }
+    .qr { flex: none; width: 200px; text-align: center; font-size: 20px; color: var(--muted); font-weight: 400; }
+    .qr svg { width: 200px; height: 200px; border-radius: 12px; stroke: none; margin-bottom: 8px; }
     .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .big { margin: 18px 0; font-size: 44px; line-height: 1.2; color: var(--accent); overflow-wrap: anywhere; }
-    ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .big { margin: 14px 0; font-size: 44px; line-height: 1.2; color: var(--accent); overflow-wrap: anywhere; }
+    .event { margin: 6px 0 14px; font-size: 46px; line-height: 1.2; overflow-wrap: anywhere; }
+    .clock { display: flex; align-items: center; gap: 22px; margin-bottom: 12px; }
+    .clock span { flex: none; min-width: 90px; font-size: 64px; line-height: 1; color: var(--accent); text-align: right; }
+    .clock div { flex: 1; height: 16px; border-radius: 8px; background: var(--button); overflow: hidden; }
+    .clock i { display: block; height: 100%; width: 100%; background: var(--accent); transition: width .25s linear; }
+    ul, ol { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
     li { padding: 4px 16px; border-radius: 999px; background: var(--button); font-size: 24px; }
     li.away { opacity: .4; }
-    .keys { grid-template-columns: repeat(3, 1fr); font-size: 26px; margin-top: 16px; }
-    .two { grid-column: span 2; }
+    ol { display: grid; grid-template-columns: 1fr 1fr; }
+    ol li { display: flex; gap: 14px; border-radius: 12px; padding: 6px 16px; }
+    ol .n { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    ol .g { color: var(--accent); }
+    .keys { grid-template-columns: repeat(6, 1fr); font-size: 26px; margin-top: 16px; }
+    .c2 { grid-column: span 2; } .c3 { grid-column: span 3; } .c4 { grid-column: span 4; }
     button.on { outline: 3px solid var(--accent); outline-offset: -3px; }
     button.on:focus, :host(:not(.keys)) button.on:hover { outline-color: #fff; }
     button.armed, button.armed:hover, button.armed:focus { background: var(--danger); color: #fff; }
     #e { min-height: 30px; margin: 12px 0 0; color: var(--text); }
   `;
-  const GAME_MODES = {
-    facile: ["Facile", "l'impostore riceve un aiuto e sa di esserlo."],
-    confusa: ["Confusing", "l'impostore riceve una parola simile e non sa di esserlo."],
-    difficile: ["Difficile", "l'impostore non riceve niente e sa di esserlo."],
+  const GAMES = {
+    impostore: { name: "Impostore", modes: {
+      facile: ["Facile", "l'impostore riceve un aiuto e sa di esserlo."],
+      confusa: ["Confusing", "l'impostore riceve una parola simile e non sa di esserlo."],
+      difficile: ["Difficile", "l'impostore non riceve niente e sa di esserlo."] } },
+    crono: { name: "Crono Mania", modes: {
+      facile: ["Facile", "sul telefono quattro anni tra cui scegliere. 1 punto a chi indovina."],
+      difficile: ["Difficile", "l'anno si scrive. 3 punti all'anno esatto, 2 a chi va più vicino, 1 a chi sbaglia di 10 anni al massimo."] } },
   };
+  const GAME_SURE = new Set(["svela", "chiudi", "lobby"]); // chiedono una seconda pressione
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const gameOp = (cmd, mode) => chrome.runtime.sendMessage({ type: "tv", op: "game", cmd, mode })
+  const gameOp = (cmd, opts = {}) => chrome.runtime.sendMessage({ type: "tv", op: "game", cmd, ...opts })
     .catch((e) => ({ ok: false, error: String(e) }));
 
   function gameHtml(s, join, sure) {
+    const game = GAMES[s.game], crono = s.game === "crono";
     const present = s.players.filter((p) => !p.away).length;
     const people = s.players.length
       ? `<ul>${s.players.map((p) => `<li class="${p.away ? "away" : ""}">${esc(p.name)}${p.host ? " ★" : ""}</li>`).join("")}</ul>`
       : "<p>Ancora nessuno.</p>";
-    const modes = Object.entries(GAME_MODES).map(([id, [name]]) =>
-      `<button data-k="modo" data-m="${id}" class="${s.mode === id ? "on" : ""}">${name}</button>`).join("");
-    const end = `<button data-k="chiudi" class="${sure === "chiudi" ? "armed" : ""}">${sure === "chiudi" ? "Sicuro? Premi OK" : "Termina la partita"}</button>`;
-    const pick = `<p><b>${GAME_MODES[s.mode][0]}:</b> ${GAME_MODES[s.mode][1]}</p>`;
+    // Classifica: accanto al nome ciò che ha risposto all'ultima domanda e i punti presi.
+    const gained = Object.fromEntries((s.results || []).map((r) => [r.name, r]));
+    const board = `<ol>${[...s.players].sort((a, b) => b.score - a.score).map((p) => {
+      const r = gained[p.name];
+      const last = !r ? "" : r.answer == null ? "—" : `${r.answer}${r.points ? " +" + r.points : ""}`;
+      return `<li class="${p.away ? "away" : ""}"><span class="n">${esc(p.name)}</span><span class="g">${last}</span><b>${p.score}</b></li>`;
+    }).join("")}</ol>`;
+    const key = (k, text, cls = "", data = "") =>
+      `<button data-k="${k}" ${data} class="${cls} ${sure === k ? "armed" : ""}">${sure === k ? "Sicuro? Premi OK" : text}</button>`;
+    const n = Object.keys(game.modes).length;
+    const pickers = Object.entries(GAMES).map(([id, g]) => key("gioco", g.name, "c3" + (s.game === id ? " on" : ""), `data-g="${id}"`)).join("")
+      + Object.entries(game.modes).map(([id, [name]]) => key("modo", name, `c${6 / n}` + (s.mode === id ? " on" : ""), `data-m="${id}"`)).join("")
+      + (crono ? [10, 20, 30].map((t) => key("tempo", t + " secondi", "c2" + (s.time === t ? " on" : ""), `data-t="${t}"`)).join("") : "");
+    const pick = `<p><b>${game.modes[s.mode][0]}:</b> ${game.modes[s.mode][1]}</p>`;
+    const start = (text) => key("avvia", present < s.min ? `Servono ${s.min} giocatori` : text, "c4", "data-main") + key("chiudi", "Termina la partita", "c2");
     const qr = (rows, label, text) => (rows?.length ? `<div class="qr">${qrSvg(rows, label)}${text}</div>` : "");
+    const clock = `<div class="clock"><span id="t"></span><div><i id="tb"></i></div></div>`;
     let body, keys;
     if (s.phase === "attesa") {
       const codes = qr(join.wifi_qr, "Codice QR per entrare nel Wi-Fi", `1. Entra nel Wi-Fi<br><b>${esc(join.wifi)}</b>`)
@@ -452,21 +480,33 @@
           <p>Inquadra ${join.wifi_qr?.length ? "i codici" : "il codice"} con la fotocamera del telefono. Serve lo stesso Wi-Fi della TV.</p>
           <p>Senza fotocamera: <b>${esc(join.address)}/gioco#c=${esc(join.code)}</b></p>
           <p>Giocatori (${present}):</p>${people}</div></div>${pick}`;
-      keys = `${modes}<button data-k="avvia" class="two">${present < s.min ? `Servono ${s.min} giocatori` : "Inizia"}</button>${end}`;
+      keys = pickers + start("Inizia");
     } else if (s.phase === "round") {
-      body = `<p>Round ${s.round} · modalità ${GAME_MODES[s.mode][0].toLowerCase()}</p>
+      body = `<p>Round ${s.round} · modalità ${game.modes[s.mode][0].toLowerCase()}</p>
         <p>Sul telefono tieni premuta la carta per vedere la tua parola. A turno dite una parola che c'entra, senza svelarla.</p>
         <div class="big">Inizia a parlare: ${esc(s.first)}</div>${people}`;
-      keys = `<button data-k="svela" class="two ${sure === "svela" ? "armed" : ""}">${sure === "svela" ? "Sicuro? Premi OK" : "Svela l'impostore"}</button>${end}`;
-    } else {
+      keys = key("svela", "Svela l'impostore", "c4", "data-main") + key("chiudi", "Termina la partita", "c2");
+    } else if (s.phase === "svelato") {
       const r = s.reveal;
       const had = r.mode === "facile" ? `Aveva l'aiuto: <b>${esc(r.had)}</b>`
         : r.mode === "confusa" ? `Aveva la parola: <b>${esc(r.had)}</b>` : "Non aveva nessuna parola.";
       body = `<div class="big">${r.impostor ? "L'impostore era " + esc(r.impostor) : "L'impostore è uscito dalla partita"}</div>
         <p>La parola era: <b>${esc(r.word)}</b>. ${had}</p>${people}${pick}`;
-      keys = `${modes}<button data-k="avvia" class="two">Altro round</button>${end}`;
+      keys = pickers + start("Altro round");
+    } else if (s.phase === "domanda") {
+      body = `<p>Domanda ${s.round} di ${s.total} · in che anno?</p><div class="event">${esc(s.event)}</div>${clock}
+        <p>${s.kind === "facile" ? "Scegli l'anno sul telefono." : "Scrivi l'anno sul telefono."} Hanno risposto <b>${s.answered} su ${s.asked}</b>.</p>`;
+      keys = key("avanti", "Chiudi la domanda", "c3", "data-main") + key("lobby", "Interrompi la partita", "c3");
+    } else if (s.phase === "risposta") {
+      body = `<p>Domanda ${s.round} di ${s.total} · ${esc(s.event)}</p><div class="big">${s.year}</div>${board}
+        <p>${s.last ? "Era l'ultima domanda: classifica finale" : "Prossima domanda"} tra <b id="t"></b> secondi.</p>`;
+      keys = key("avanti", s.last ? "Vai alla classifica" : "Prossima domanda", "c3", "data-main") + key("lobby", "Interrompi la partita", "c3");
+    } else {
+      const top = s.players.filter((p) => p.score === Math.max(...s.players.map((q) => q.score))).map((p) => esc(p.name));
+      body = `<div class="big">${!top.length ? "Partita finita" : top.length > 1 ? "Pari: " + top.join(", ") : "Ha vinto " + top[0]}</div>${board}${pick}`;
+      keys = pickers + start("Gioca ancora");
     }
-    return `<h1>Impostore</h1>${body}<div class="keys">${keys}</div><p id="e" role="status"></p>`;
+    return `<h1>${game.name}</h1>${body}<div class="keys">${keys}</div><p id="e" role="status"></p>`;
   }
 
   async function openGame() {
@@ -478,17 +518,31 @@
     const root = kbRoot;
     root.innerHTML = `<style>${KB_CSS}${GAME_CSS}</style><div class="wrap"><div class="panel"></div></div>`;
     const panel = root.querySelector(".panel");
-    let drawn = "", sure = null, sureTimer = 0, state = join;
-    const draw = (first) => {
-      const key = JSON.stringify([state.phase, state.round, state.mode, state.players, sure]);
+    let drawn = "", sure = null, sureTimer = 0, state = join, ended = false, shown = "", until = 0;
+    // Il tempo lo tiene il mini PC; tra una risposta e l'altra il conto alla rovescia scorre da solo.
+    const showTime = () => {
+      const t = root.getElementById("t");
+      if (!t) return;
+      const left = Math.max(0, (until - performance.now()) / 1000);
+      t.textContent = Math.ceil(left);
+      const bar = root.getElementById("tb");
+      if (bar) bar.style.width = Math.min(100, (left / state.time) * 100) + "%";
+    };
+    const draw = () => {
+      if (state.left != null) until = performance.now() + state.left * 1000;
+      const key = JSON.stringify([{ ...state, left: 0 }, sure]);
       if (key === drawn) return;
       drawn = key;
       const b = root.activeElement, error = root.getElementById("e")?.textContent || "";
-      const focused = b && `[data-k="${b.dataset.k}"]` + (b.dataset.m ? `[data-m="${b.dataset.m}"]` : "");
+      const focused = b && `[data-k="${b.dataset.k}"]` + ["m", "g", "t"].map((d) => (b.dataset[d] ? `[data-${d}="${b.dataset[d]}"]` : "")).join("");
       panel.innerHTML = gameHtml(state, join, sure);
       root.getElementById("e").textContent = error;
-      if (first) root.querySelector('[data-k="avvia"], [data-k="svela"]')?.focus();
-      else if (focused) (root.querySelector(focused) || root.querySelector("button"))?.focus();
+      // Vista nuova: il fuoco va sul pulsante che manda avanti il gioco.
+      const view = state.game + state.phase;
+      const next = (view === shown && focused && root.querySelector(focused)) || root.querySelector("[data-main]") || root.querySelector("button");
+      shown = view;
+      next?.focus();
+      showTime();
     };
     const take = (s) => {
       if (kbRoot !== root) return;
@@ -496,18 +550,18 @@
       else if (s?.ok) { ended = true; closeKeyboard(); toast("Partita terminata", 4000, "games"); }
       else root.getElementById("e").textContent = "Non riuscito: " + (s?.error || "servizio non raggiungibile");
     };
-    let ended = false;
-    const timer = setInterval(async () => take(await gameOp("stato")), 1500);
+    const timer = setInterval(async () => take(await gameOp("stato")), 1000);
+    const ticker = setInterval(showTime, 250);
     kbClosed = () => {
-      clearInterval(timer); clearTimeout(sureTimer);
+      clearInterval(timer); clearInterval(ticker); clearTimeout(sureTimer);
       if (!ended) toast("Partita in pausa: riapri Giochi dal menu per continuare", 5000, "games");
     };
     panel.addEventListener("click", async (e) => {
       const b = e.target.closest("button");
       if (!b) return;
       const k = b.dataset.k;
-      // Svela e Termina chiedono una seconda pressione: una per sbaglio rovinerebbe il round.
-      if ((k === "svela" || k === "chiudi") && sure !== k) {
+      // Una pressione per sbaglio rovinerebbe il round o la partita.
+      if (GAME_SURE.has(k) && sure !== k) {
         sure = k;
         clearTimeout(sureTimer);
         sureTimer = setTimeout(() => { sure = null; draw(); }, 5000);
@@ -516,14 +570,14 @@
       }
       sure = null;
       root.getElementById("e").textContent = "";
-      const r = await gameOp(k, b.dataset.m);
+      const r = await gameOp(k, { mode: b.dataset.m, game: b.dataset.g, time: b.dataset.t });
       if (k === "chiudi" && r?.ok) { ended = true; if (kbRoot === root) closeKeyboard(); toast("Partita terminata", 4000, "games"); return; }
       take(r);
     });
     applyFit();
     mount(kbHost);
     setKeysMode(true);
-    draw(true); // dopo mount: fuori dalla pagina il fuoco non si può dare
+    draw(); // dopo mount: fuori dalla pagina il fuoco non si può dare
   }
 
   function openKeyboard() {

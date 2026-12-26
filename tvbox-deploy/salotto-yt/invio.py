@@ -156,7 +156,7 @@ class Invio:
         self.playlists = {}
         self.remote = telecomando.Telecomando()
         self.current = ("", "")  # (codice, indirizzo) dell'ultimo video mandato da un telefono
-        self.game = giochi.Impostore()
+        self.game = giochi.Sala()
         self.game_qr = {}  # ciò che la TV mostra per far entrare i giocatori
         try:
             with open(store, encoding="utf-8") as f:
@@ -234,7 +234,7 @@ class Invio:
             return kind == "Bearer" and self.digest(token.strip()) in self.phones
 
     # ---- giochi
-    def game_tv(self, op, mode=None):
+    def game_tv(self, op, mode=None, game=None, time=None):
         """Comandi del pannello "Giochi" sulla TV."""
         if op == "apri":
             self.mpv.cmd("stop")  # un video coprirebbe il pannello
@@ -249,7 +249,8 @@ class Invio:
         elif op == "chiudi":
             return self.game.close()
         elif op != "stato":
-            if self.game.action(giochi.TV, {"op": op, "mode": mode or None}) is None:
+            data = {"op": op, "mode": mode or None, "game": game, "time": time}
+            if self.game.action(giochi.TV, data) is None:
                 raise Refused("la partita è chiusa: riapri Giochi dal menu")
         state = self.game.tv_state()
         with self.lock:

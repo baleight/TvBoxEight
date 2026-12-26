@@ -470,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(pairing())
         if u.path == "/gioco":
             try:
-                return self.reply(phone.game_tv(q.get("op", ""), q.get("mode")))
+                return self.reply(phone.game_tv(q.get("op", ""), q.get("mode"), q.get("game"), q.get("time")))
             except invio.Refused as e:
                 return self.reply({"ok": False, "error": str(e)})
         if u.path.startswith("/m/"):

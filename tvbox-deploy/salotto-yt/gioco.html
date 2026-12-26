@@ -2,7 +2,7 @@
 <html lang="it">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Impostore · TvBoxEight</title>
+<title>Giochi · TvBoxEight</title>
 <style>
   body { margin: 0 auto; max-width: 520px; padding: 24px 18px; background: #0d0f12; color: #f5f6f8;
          font: 17px/1.45 system-ui, sans-serif; }
@@ -18,29 +18,40 @@
   button:disabled { opacity: .5; }
   .main { background: #ffb224; color: #1a1200; }
   .quiet { background: none; color: #b4bac6; margin-top: 28px; }
-  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .modes button { font-size: 15px; padding: 12px 4px; }
-  .modes .on { outline: 3px solid #ffb224; outline-offset: -3px; }
-  ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  li { padding: 6px 12px; border-radius: 999px; background: #1c1f25; }
-  li.away { opacity: .45; } li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
-  #card { margin: 8px 0 16px; padding: 28px 16px; min-height: 150px; border-radius: 18px; background: #14161a;
-          border: 2px solid #3a3f4a; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          text-align: center; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .row button { font-size: 15px; padding: 12px 4px; }
+  .row .on { outline: 3px solid #ffb224; outline-offset: -3px; }
+  ul, ol { list-style: none; margin: 0 0 16px; padding: 0; }
+  ul { display: flex; flex-wrap: wrap; gap: 8px; }
+  ul li { padding: 6px 12px; border-radius: 999px; background: #1c1f25; }
+  li.away { opacity: .45; } ul li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
+  ol li { display: flex; gap: 10px; padding: 10px 14px; margin-top: 6px; border-radius: 12px; background: #1c1f25; }
+  ol li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
+  ol .n { flex: 1; overflow-wrap: anywhere; } ol .g { color: #ffb224; } ol .s { font-weight: 700; }
+  #card, .box { margin: 8px 0 16px; padding: 28px 16px; border-radius: 18px; background: #14161a;
+                border: 2px solid #3a3f4a; text-align: center; }
+  #card { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
   #card.open { border-color: #ffb224; }
-  #card .big { font-size: 38px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-  #card .small { color: #b4bac6; margin-top: 8px; }
+  .big { font-size: 38px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  .small { color: #b4bac6; margin-top: 8px; }
   #card.open .small { color: #f5f6f8; font-size: 21px; }
+  .event { font-size: 25px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  #bar { height: 10px; border-radius: 5px; background: #282c34; overflow: hidden; margin: 0 0 6px; }
+  #bar div { height: 100%; width: 100%; background: #ffb224; transition: width .25s linear; }
+  #options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #options button { margin: 0; padding: 22px 4px; font-size: 26px; }
+  #year { font-size: 30px; text-align: center; }
   .first { font-size: 21px; color: #f5f6f8; }
   #msg { min-height: 26px; margin-top: 16px; overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
 </style>
-<h1>Impostore</h1>
+<h1 id="title">Giochi</h1>
 
 <div id="join" hidden>
   <p id="nocode" hidden>Per entrare inquadra con la fotocamera il codice QR della partita sulla TV.</p>
   <form id="form">
-    <p>Tutti ricevono la stessa parola, tranne uno. Scopritelo parlando.</p>
+    <p>Scrivi il tuo nome per entrare nella partita sulla TV.</p>
     <label for="name">Il tuo nome</label>
     <input id="name" maxlength="16" autocomplete="given-name" required>
     <button class="main">Entra nella partita</button>
@@ -56,13 +67,16 @@
 <div id="game" hidden>
   <div id="wait" hidden>
     <p id="hello"></p>
+    <p id="rules"></p>
   </div>
+
+  <!-- Impostore -->
   <div id="round" hidden>
     <p id="roundinfo"></p>
     <div id="card" role="button" tabindex="0" aria-label="Tieni premuto per vedere la tua carta">
       <div class="big" id="cardbig"></div><div class="small" id="cardsmall"></div>
     </div>
-    <p>Non farla vedere a nessuno. A turno dite una parola che c'entra con la vostra, senza svelarla.</p>
+    <p id="cardhelp">Non farla vedere a nessuno. A turno dite una parola che c'entra con la vostra, senza svelarla.</p>
     <p class="first" id="first"></p>
   </div>
   <div id="reveal" hidden>
@@ -70,19 +84,52 @@
     <p id="word"></p>
     <p id="had"></p>
   </div>
+
+  <!-- Crono Mania -->
+  <div id="question" hidden>
+    <p id="qinfo"></p>
+    <div class="box"><div class="event" id="event"></div><div class="small">In che anno?</div></div>
+    <div id="bar"><div></div></div>
+    <p id="secs"></p>
+    <div id="options"></div>
+    <form id="yearform">
+      <label for="year">Anno</label>
+      <input id="year" type="number" inputmode="numeric" min="1" max="9999" autocomplete="off" required>
+      <button class="main">Invia</button>
+    </form>
+    <p class="first" id="sent"></p>
+  </div>
+  <div id="answer" hidden>
+    <p id="ainfo"></p>
+    <div class="box"><div class="small" id="aevent" style="margin:0 0 8px"></div><div class="big" id="ayear"></div></div>
+    <p class="first" id="mine"></p>
+    <p id="nextinfo"></p>
+  </div>
+  <div id="end" hidden>
+    <div class="box"><div class="small" style="margin:0 0 8px">Partita finita</div><div class="big" id="winner"></div></div>
+  </div>
+
   <h2 id="count"></h2>
   <ul id="players"></ul>
+  <ol id="board"></ol>
   <div id="host" hidden>
     <div id="pick">
-      <div class="modes">
-        <button type="button" data-mode="facile">Facile</button>
-        <button type="button" data-mode="confusa">Confusing</button>
-        <button type="button" data-mode="difficile">Difficile</button>
+      <div class="row" id="games">
+        <button type="button" data-game="impostore">Impostore</button>
+        <button type="button" data-game="crono">Crono Mania</button>
+      </div>
+      <div class="row" id="modes" style="margin-top:8px"></div>
+      <div class="row" id="times" style="margin-top:8px">
+        <button type="button" data-time="10">10 secondi</button>
+        <button type="button" data-time="20">20 secondi</button>
+        <button type="button" data-time="30">30 secondi</button>
       </div>
       <p id="modeinfo" style="margin-top:10px"></p>
       <button type="button" class="main" id="start"></button>
     </div>
     <button type="button" class="main" id="show" hidden>Svela l'impostore</button>
+    <button type="button" id="next" hidden>Avanti</button>
+    <button type="button" id="stop" hidden>Interrompi la partita</button>
   </div>
   <p id="guest" hidden></p>
   <button type="button" class="quiet" id="leave">Esci dalla partita</button>
@@ -91,18 +138,23 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const say = (t) => { $("msg").textContent = t; };
-  const MODES = {
-    facile: ["Facile", "L'impostore riceve un aiuto e sa di esserlo."],
-    confusa: ["Confusing", "L'impostore riceve una parola simile e non sa di esserlo."],
-    difficile: ["Difficile", "L'impostore non riceve niente e sa di esserlo."],
+  const GAMES = {
+    impostore: { name: "Impostore", rules: "Tutti ricevono la stessa parola, tranne uno. Scopritelo parlando.", modes: {
+      facile: ["Facile", "L'impostore riceve un aiuto e sa di esserlo."],
+      confusa: ["Confusing", "L'impostore riceve una parola simile e non sa di esserlo."],
+      difficile: ["Difficile", "L'impostore non riceve niente e sa di esserlo."] } },
+    crono: { name: "Crono Mania", rules: "La TV mostra un evento: indovina l'anno prima che scada il tempo.", modes: {
+      facile: ["Facile", "Quattro anni tra cui scegliere: 1 punto a chi indovina."],
+      difficile: ["Difficile", "L'anno si scrive: 3 punti all'anno esatto, 2 a chi va più vicino, 1 a chi sbaglia di 10 anni al massimo."] } },
   };
+  const points = (n) => (n === 1 ? "1 punto" : n + " punti");
   const inApp = new URLSearchParams(location.search).has("app");
   const code = (new URLSearchParams(location.hash.slice(1)).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   // Il gettone vale per una partita: con un codice nuovo quello vecchio non serve più.
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("gioco")) || {}; } catch { /* nessuna partita salvata */ }
   if (code && saved.code !== code) saved = {};
-  let token = saved.token || null, state = null, drawn = "", held = false, sure = 0;
+  let token = saved.token || null, state = null, drawn = "", held = false, sure = {}, until = 0, asked = "";
 
   function forget() {
     token = state = null; drawn = "";
@@ -120,7 +172,8 @@
   const act = async (body) => {
     const r = await call("/gioco/azione", body);
     say(!r ? "La TV non risponde." : r.ok || r.gone ? "" : "Non riuscito: " + r.error);
-    if (r?.ok) poll();
+    if (r) await poll();
+    return r?.ok;
   };
 
   function showCard() {
@@ -131,9 +184,36 @@
       : !c.impostor ? "è la tua parola" : c.hint ? "Aiuto: " + c.hint : "Non hai nessuna parola";
   }
 
+  // Il tempo lo tiene la TV; tra una risposta e l'altra il conto alla rovescia scorre da solo.
+  function showTime() {
+    const s = state;
+    if (!token || !s || s.left == null) return;
+    const left = Math.max(0, (until - performance.now()) / 1000);
+    if (s.phase === "domanda") {
+      $("bar").firstElementChild.style.width = Math.min(100, (left / s.time) * 100) + "%";
+      $("secs").textContent = left > 0 ? `Tempo: ${Math.ceil(left)} secondi` : "Tempo scaduto";
+    } else if (s.phase === "risposta") {
+      $("nextinfo").textContent = s.last ? "Era l'ultima domanda: tra poco la classifica finale."
+        : `Prossima domanda tra ${Math.ceil(left)} secondi.`;
+    }
+  }
+  setInterval(showTime, 250);
+
+  function person(tag, p, me, extra) {
+    const li = document.createElement("li");
+    li.className = (p.away ? "away " : "") + (p.name === me ? "me" : "");
+    if (tag === "ul") { li.textContent = p.name + (p.host ? " ★" : ""); return li; }
+    for (const [cls, text] of [["n", p.name], ["g", extra], ["s", p.score]]) {
+      const span = document.createElement("span");
+      span.className = cls; span.textContent = text; li.append(span);
+    }
+    return li;
+  }
+
   function render() {
     $("join").hidden = !!token;
     $("game").hidden = !token || !state;
+    document.title = $("title").textContent = (token && state ? GAMES[state.game].name : "Giochi");
     if (!token) {
       $("nocode").hidden = !!code;
       $("form").hidden = !code;
@@ -141,17 +221,20 @@
       return;
     }
     if (!state) return;
-    const key = JSON.stringify(state);
-    if (key === drawn) return;
+    if (state.left != null) until = performance.now() + state.left * 1000;
+    const key = JSON.stringify({ ...state, left: 0 });
+    if (key === drawn) { showTime(); return; }
     drawn = key;
-    const s = state, playing = s.players.filter((p) => !p.away);
-    $("wait").hidden = s.phase !== "attesa";
-    $("round").hidden = s.phase !== "round";
-    $("reveal").hidden = s.phase !== "svelato";
+    const s = state, game = GAMES[s.game], present = s.players.filter((p) => !p.away);
+    const busy = ["round", "domanda", "risposta"].includes(s.phase);
+    for (const [id, phase] of [["wait", "attesa"], ["round", "round"], ["reveal", "svelato"],
+      ["question", "domanda"], ["answer", "risposta"], ["end", "fine"]]) $(id).hidden = s.phase !== phase;
     $("hello").textContent = `Ciao ${s.name}. Sei in partita: tieni aperta questa pagina.`;
+    $("rules").textContent = game.rules;
+
     if (s.phase === "round") {
-      $("roundinfo").textContent = `Round ${s.round} · modalità ${MODES[s.mode][0].toLowerCase()}`;
-      $("card").hidden = s.waiting;
+      $("roundinfo").textContent = `Round ${s.round} · modalità ${game.modes[s.mode][0].toLowerCase()}`;
+      $("card").hidden = $("cardhelp").hidden = s.waiting;
       $("first").textContent = s.waiting ? "Il round è già iniziato: giochi dal prossimo." : "Inizia a parlare: " + s.first;
       showCard();
     }
@@ -162,25 +245,74 @@
       $("had").textContent = r.mode === "facile" ? "L'impostore aveva l'aiuto: " + r.had
         : r.mode === "confusa" ? "L'impostore aveva la parola: " + r.had : "L'impostore non aveva nessuna parola.";
     }
-    $("count").textContent = `Giocatori (${playing.length})`;
-    $("players").replaceChildren(...s.players.map((p) => {
-      const li = document.createElement("li");
-      li.textContent = p.name + (p.host ? " ★" : "");
-      li.className = (p.away ? "away " : "") + (p.name === s.name ? "me" : "");
-      return li;
+    if (s.phase === "domanda") {
+      $("qinfo").textContent = `Domanda ${s.round} di ${s.total} · hanno risposto ${s.answered} su ${s.asked}`;
+      $("event").textContent = s.event;
+      const open = !s.waiting && s.answer == null;
+      $("options").hidden = !open || !s.options;
+      $("yearform").hidden = !open || !!s.options;
+      $("sent").hidden = open;
+      $("sent").textContent = s.waiting ? "La partita è già iniziata: giochi dalla prossima domanda."
+        : `Risposta inviata: ${s.answer}. Aspetta gli altri.`;
+      if (asked !== s.round + s.event) {  // domanda nuova: campo e pulsanti da capo
+        asked = s.round + s.event;
+        $("year").value = "";
+        $("options").replaceChildren(...(s.options || []).map((y) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = y;
+          b.onclick = () => answer(y);
+          return b;
+        }));
+        if (open && !s.options) $("year").focus();  // difficile: si scrive subito
+      }
+    }
+    if (s.phase === "risposta") {
+      $("ainfo").textContent = `Domanda ${s.round} di ${s.total}`;
+      $("aevent").textContent = s.event;
+      $("ayear").textContent = s.year;
+      $("mine").textContent = s.waiting ? "Giochi dalla prossima domanda."
+        : s.answer == null ? "Non hai risposto in tempo."
+        : `Hai risposto ${s.answer}: ${s.points ? "+" + points(s.points) : "nessun punto"}.`;
+    }
+    const ranking = [...s.players].sort((a, b) => b.score - a.score);
+    if (s.phase === "fine") {
+      const top = ranking.filter((p) => p.score === ranking[0].score).map((p) => p.name);
+      $("winner").textContent = !ranking.length ? "" : top.length > 1 ? "Pari: " + top.join(", ") : "Ha vinto " + top[0];
+    }
+    const board = s.game === "crono" && ["risposta", "fine"].includes(s.phase);
+    $("players").hidden = board;
+    $("board").hidden = !board;
+    $("count").textContent = board ? "Classifica" : `Giocatori (${present.length})`;
+    const gained = Object.fromEntries((s.results || []).map((r) => [r.name, r]));
+    if (board) $("board").replaceChildren(...ranking.map((p) => {
+      const r = gained[p.name];
+      return person("ol", p, s.name, !r ? "" : r.answer == null ? "—" : `${r.answer}${r.points ? "  +" + r.points : ""}`);
     }));
+    else $("players").replaceChildren(...s.players.map((p) => person("ul", p, s.name)));
+
     $("host").hidden = !s.host;
-    $("guest").hidden = s.host;
+    $("guest").hidden = s.host || busy;
     const leader = s.players.find((p) => p.host)?.name;
-    $("guest").textContent = s.phase === "round" ? "" : `Aspetta: fa partire il round ${leader || "chi ha il telecomando"}, o il telecomando della TV.`;
-    $("pick").hidden = s.phase === "round";
+    $("guest").textContent = `Aspetta: fa partire il gioco ${leader || "chi ha il telecomando"}, o il telecomando della TV.`;
+    $("pick").hidden = busy;
     $("show").hidden = s.phase !== "round";
-    $("show").textContent = "Svela l'impostore"; sure = 0;
-    document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === s.mode));
-    $("modeinfo").textContent = MODES[s.mode][1];
-    $("start").textContent = s.phase === "svelato" ? "Altro round" : "Inizia";
-    $("start").disabled = playing.length < s.min;
-    if (s.host && playing.length < s.min) $("modeinfo").textContent += ` Servono almeno ${s.min} giocatori.`;
+    $("next").hidden = $("stop").hidden = !["domanda", "risposta"].includes(s.phase);
+    $("show").textContent = "Svela l'impostore"; $("stop").textContent = "Interrompi la partita"; sure = {};
+    $("next").textContent = s.phase === "domanda" ? "Chiudi la domanda" : s.last ? "Vai alla classifica" : "Prossima domanda";
+    document.querySelectorAll("[data-game]").forEach((b) => b.classList.toggle("on", b.dataset.game === s.game));
+    $("modes").replaceChildren(...Object.entries(game.modes).map(([id, [name]]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = name; b.classList.toggle("on", id === s.mode);
+      b.onclick = () => act({ op: "modo", mode: id });
+      return b;
+    }));
+    $("times").hidden = s.game !== "crono";
+    document.querySelectorAll("[data-time]").forEach((b) => b.classList.toggle("on", +b.dataset.time === s.time));
+    $("modeinfo").textContent = game.modes[s.mode][1];
+    $("start").textContent = s.phase === "svelato" ? "Altro round" : s.phase === "fine" ? "Gioca ancora" : "Inizia";
+    $("start").disabled = present.length < s.min;
+    if (present.length < s.min) $("modeinfo").textContent += ` Servono almeno ${s.min} giocatori.`;
+    showTime();
   }
 
   let busy = false, lost = false;
@@ -193,8 +325,17 @@
     else if (!r) { lost = true; say("La TV non risponde: riprovo…"); }
     else if (r.gone) say("La partita è finita. Per giocare ancora inquadra il codice sulla TV.");
   }
-  setInterval(poll, 1500);
+  // Con il tempo che scorre si chiede più spesso: la risposta giusta deve comparire subito.
+  (function loop() { setTimeout(loop, state?.phase === "domanda" ? 1000 : 1500); poll(); })();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+  async function answer(value) {
+    const all = [...$("options").children, ...$("yearform").elements];
+    all.forEach((b) => (b.disabled = true));
+    await act({ op: "rispondi", value: String(value) });
+    all.forEach((b) => (b.disabled = false));
+  }
+  $("yearform").onsubmit = (e) => { e.preventDefault(); answer($("year").value); };
 
   $("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -208,13 +349,19 @@
     poll();
   };
   $("open").href = `tvboxeight://gioco?a=${location.hostname}&c=${code}`;
-  document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => act({ op: "modo", mode: b.dataset.mode }));
+  document.querySelectorAll("[data-game]").forEach((b) => b.onclick = () => act({ op: "gioco", game: b.dataset.game }));
+  document.querySelectorAll("[data-time]").forEach((b) => b.onclick = () => act({ op: "tempo", time: b.dataset.time }));
   $("start").onclick = () => act({ op: "avvia" });
-  $("show").onclick = () => {
-    // Due tocchi: uno per sbaglio rovinerebbe il round.
-    if (Date.now() - sure > 4000) { sure = Date.now(); $("show").textContent = "Sicuro? Tocca di nuovo"; return; }
-    act({ op: "svela" });
+  $("next").onclick = () => act({ op: "avanti" });
+  // Due tocchi: uno per sbaglio rovinerebbe il round o la partita.
+  const twice = (id, op) => {
+    $(id).onclick = () => {
+      if (Date.now() - (sure[id] || 0) > 4000) { sure[id] = Date.now(); $(id).textContent = "Sicuro? Tocca di nuovo"; return; }
+      act({ op });
+    };
   };
+  twice("show", "svela");
+  twice("stop", "lobby");
   $("leave").onclick = async () => {
     if (!confirm("Vuoi uscire dalla partita?")) return;
     await call("/gioco/azione", { op: "esci" });
@@ -230,6 +377,5 @@
   addEventListener("blur", hold(false));
 
   render();
-  poll();
 </script>
 </html>
