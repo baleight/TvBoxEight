@@ -40,6 +40,9 @@ command -v ethtool >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install 
 # Il QR di "Invia dal telefono" è un di più: se non si installa, l'aggiornamento va avanti lo stesso.
 command -v qrencode >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q qrencode </dev/null ||
   echo "qrencode non installato: la TV non mostrerà il QR." >&2
+# Chiavette USB nel pannello "File": le monta udisks2. Senza, si vede solo la memoria del mini PC.
+command -v udisksctl >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q udisks2 ntfs-3g </dev/null ||
+  echo "udisks2 non installato: le chiavette USB non si apriranno." >&2
 sh "$QUI/tvbox-deploy/setup-sistema.sh"
 cat > /etc/systemd/system/tvbox-energia.service <<'UNIT'
 [Unit]

@@ -30,6 +30,7 @@ import yt_dlp  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import invio  # noqa: E402
+import media  # noqa: E402
 
 PORT = 7788
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/run/user/1000")
@@ -231,6 +232,7 @@ class Mpv:
 
 mpv = Mpv()
 phone = invio.Invio(mpv, log, PORT)  # link video mandati dal telefono
+files = media.Media(mpv, log)  # film e musica da USB e dalla memoria interna
 
 
 # ---------------------------------------------------------------- SponsorBlock
@@ -468,6 +470,16 @@ class Handler(BaseHTTPRequestHandler):
                    "/pair-close": phone.close_window, "/unpair": phone.unpair_all}.get(u.path)
         if pairing:
             return self.reply(pairing())
+        if u.path == "/media":  # pannello "File": chiavette USB e memoria del mini PC
+            try:
+                if q.get("op") == "apri":
+                    return self.reply(files.play(q.get("path", ""), float(q.get("t") or 0)))
+                return self.reply(files.listing(q.get("path"), q.get("dev")))
+            except (media.Refused, ValueError) as e:
+                return self.reply({"ok": False, "error": str(e) if isinstance(e, media.Refused) else "richiesta non valida"})
+            except OSError as e:
+                log("media:", e)
+                return self.reply({"ok": False, "error": "il lettore della TV non risponde"})
         if u.path == "/gioco":
             try:
                 return self.reply(phone.game_tv(q.get("op", ""), q.get("mode"), q.get("game"), q.get("time")))

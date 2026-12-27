@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="it.tvboxeight"
-    android:versionName="1.13.0"> <!-- il versionCode lo calcola build.py -->
+    android:versionName="1.14.0"> <!-- il versionCode lo calcola build.py -->
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Aggiornamenti dell'app da GitHub -->

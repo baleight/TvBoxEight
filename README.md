@@ -15,8 +15,8 @@ Trasforma un vecchio mini PC con Debian in un lettore per la TV: YouTube si usa 
 La versione 1.8.0 è la prima pubblica. Prima di usarla è giusto sapere che cosa è stato provato.
 
 - **Provato sul mini PC, nelle versioni precedenti:** YouTube con il telecomando, riproduzione con mpv, menu, audio e test di internet.
-- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall, l'installazione da zero e i giochi (Impostore dalla 1.12.0, Crono Mania dalla 1.13.0).
-- **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra, i codici QR dei giochi inquadrati da un telefono.
+- **Provato solo al computer:** la nuova grafica, l'invio e il telecomando dal telefono, gli aggiornamenti firmati, il firewall, l'installazione da zero e i giochi (Impostore dalla 1.12.0, Crono Mania dalla 1.13.0, Scarabocchio e Chi l'ha detto? dalla 1.14.0) e i film da chiavetta USB (dalla 1.14.0).
+- **Ancora da provare su apparecchi veri:** l'app su un telefono, il risveglio dalla sospensione, l'aggiornamento dell'app da una versione all'altra, i codici QR dei giochi inquadrati da un telefono, una chiavetta USB vera nel pannello **USB e file**.
 
 Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEight/issues) con il modello del mini PC o del telefono e ciò che è successo.
 
@@ -24,8 +24,9 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 
 **Sulla TV**
 - Si accende direttamente su YouTube a schermo intero, senza desktop.
-- Si comanda con frecce e OK, o puntando con l'air mouse. Il menu a mezzaluna si apre con il tasto menu o portando il cursore nell'angolo in alto a sinistra.
+- Si comanda con frecce e OK, o puntando con l'air mouse. Il tasto menu del telecomando apre al centro dello schermo un [menu](#il-menu) con app, giochi e strumenti.
 - I video partono in mpv, che usa la decodifica hardware: scorrono bene anche su un processore lento.
+- Apre film, musica e foto da una [chiavetta USB](#film-da-chiavetta-usb) o dalla memoria del mini PC.
 - Salta le parti sponsorizzate segnalate da [SponsorBlock](https://sponsor.ajay.app) e nasconde Shorts e Reel.
 - Ha la ricerca con tastiera a schermo, la riparazione dell'audio, il test di internet, un terminale e i comandi per riposo, riavvio e spegnimento.
 
@@ -37,7 +38,7 @@ Se qualcosa non va, apri una [segnalazione](https://github.com/baleight/TvBoxEig
 - Mette in pausa il video, va avanti e indietro e lo chiude.
 
 **Con gli amici**
-- Giochi di società sulla TV, ognuno con il suo telefono: si entra inquadrando un codice QR. Ci sono [Impostore e Crono Mania](#giochi).
+- Giochi di società sulla TV, ognuno con il suo telefono: si entra inquadrando un codice QR. Ci sono [Impostore, Crono Mania, Scarabocchio e Chi l'ha detto?](#giochi).
 
 **Da solo**
 - App e mini PC si aggiornano dalle versioni pubblicate qui.
@@ -76,9 +77,13 @@ Per l'anteprima il telefono scarica lo stesso video, quindi usa Wi-Fi e batteria
 
 Dalla versione 1.12.0, sul mini PC e nell'app. Si gioca al massimo in 12; i giochi si fanno nella stessa sala, quindi per cambiare gioco nessuno deve rientrare.
 
-1. Sulla TV apri il menu e premi **Giochi**.
+1. Sulla TV apri il menu e scegli un gioco nella sezione **Giochi**.
 2. Ogni giocatore inquadra con la fotocamera il codice QR della partita, scrive il suo nome ed entra. Con Android si può giocare dall'app, con un iPhone o senza app dal browser. Chi ha già l'app collegata alla TV preme **Giochi** nell'app.
-3. Scegli il gioco e la modalità e premi **Inizia**, con il telecomando della TV o dal telefono di chi è entrato per primo (ha una stella accanto al nome).
+3. Scegli la modalità (qui si può anche cambiare gioco) e premi **Inizia**, con il telecomando della TV o dal telefono di chi è entrato per primo (ha una stella accanto al nome).
+
+![Una domanda di Crono Mania sulla TV](docs/giochi-tv.png)
+
+Ogni gioco ha un colore, uguale sulla TV e sui telefoni, e ogni giocatore un pallino con la sua iniziale. Sul telefono, prima di cominciare, ci sono le regole in tre passi.
 
 ### Impostore
 
@@ -108,6 +113,46 @@ Dalla versione 1.13.0. Servono almeno 2 giocatori. La TV mostra un evento, per e
 La risposta inviata non si cambia. Quando il tempo scade, o appena tutti hanno risposto, la TV mostra l'anno giusto e la classifica; dopo qualche secondo parte la domanda successiva. Una partita dura 10 domande, poi vince chi ha più punti. In difficile i punti non si sommano, vale il migliore; "il più vicino" conta solo se rispondono almeno in due.
 
 Gli eventi sono in `tvbox-deploy/salotto-yt/eventi.json`, ognuno con il suo anno (solo dopo Cristo): si possono aggiungere o correggere.
+
+### Scarabocchio
+
+Dalla versione 1.14.0. Da 3 a 6 giocatori, una decina di minuti a partita. È il telefono senza fili, disegnato.
+
+1. Ognuno scrive sul telefono una frase buffa, o ne tocca una delle tre proposte.
+2. La frase passa al giocatore dopo, che la disegna col dito.
+3. Il disegno passa al successivo, che vede solo quello e scrive che cosa crede che sia.
+4. Si continua così, un disegno e una frase, finché ogni foglio è passato da tutti.
+5. La TV scopre un foglio per volta, un passaggio a ogni **Avanti**. Poi ognuno vota dal telefono il passaggio più divertente, tranne il suo: ogni voto è un punto per chi l'ha fatto.
+
+Ci sono 60 secondi per scrivere, 75 per disegnare, 45 per indovinare e 40 per votare. Allo scadere il telefono consegna da solo quello che c'è. Chi non ha scritto niente passa una delle sue frasi proposte o quella di prima; chi non ha disegnato passa un foglio bianco. **Salta l'attesa** e **Chiudi il voto** mandano avanti senza aspettare tutti, e chiedono conferma.
+
+| Modalità | Cosa cambia |
+|---|---|
+| Classico | Si disegna senza sorprese |
+| Imprevisti | A ogni giro di disegni una regola in più: un solo tratto senza staccare il dito, tempo dimezzato, inchiostro che svanisce mentre disegni, o l'altra mano |
+
+Chi entra a partita iniziata gioca dalla successiva. Chi esce a metà non viene aspettato, e i voti presi da lì in poi si perdono.
+
+Le frasi proposte sono in `tvbox-deploy/salotto-yt/frasi.json`: si possono aggiungere o cambiare, ne servono almeno 18 e non più lunghe di 60 caratteri.
+
+### Chi l'ha detto?
+
+Dalla versione 1.14.0. Servono almeno 3 giocatori, e funziona meglio tra persone che si conoscono.
+
+1. La TV mostra una domanda, per esempio *Cosa porteresti su un'isola deserta?*. Tutti rispondono dal telefono, in segreto, entro 60 secondi.
+2. La TV mostra le risposte una per volta, in ordine casuale. Per ognuna tutti, tranne chi l'ha scritta, toccano sul telefono il nome di chi pensano sia l'autore, entro 20 secondi.
+3. La TV svela l'autore e che cosa ha scelto ognuno, poi passa alla risposta dopo.
+
+Chi indovina prende 1 punto. L'autore prende 1 punto per ogni giocatore che ha scelto un altro nome; chi non sceglie non conta.
+
+| Modalità | Domande |
+|---|---|
+| Breve | 3 |
+| Lunga | 6 |
+
+Se si è in più di 6, a ogni domanda si scoprono 6 risposte scelte a caso, per non allungare troppo. Con una sola risposta non c'è niente da indovinare e si passa alla domanda dopo. Allo scadere il telefono invia da solo ciò che è scritto. **Chiudi le risposte**, **Svela chi l'ha detto** e **Avanti** mandano avanti senza aspettare.
+
+Le domande sono in `tvbox-deploy/salotto-yt/domande.json`: si possono aggiungere o cambiare.
 
 ### Codice QR del Wi-Fi
 
@@ -173,20 +218,36 @@ Una volta attivo, il mini PC si sospende dopo 30 minuti senza telecomando né au
 
 ## Il menu
 
-| Pulsante | Cosa fa |
-|---|---|
-| Indietro, Home, Cerca | Navigazione e ricerca con tastiera a schermo |
-| Iscrizioni, Cronologia | Le pagine del tuo account YouTube |
-| Altri video | Mostra o nasconde consigliati e commenti sotto il video |
-| Ricarica | Ricarica la pagina |
-| Schermo | Schermo intero, grandezza dei testi, scelta del lettore e dell'app per il telefono |
-| Sistema audio | Toglie il muto e riavvia l'audio HDMI se è sparito |
-| Test internet | Misura velocità e ritardo |
-| Invia dal telefono | Collega un telefono. In **Schermo** puoi sostituirlo con Web Video Caster |
-| Giochi | Apre la sala dei [giochi](#giochi) (Impostore, Crono Mania) e mostra i codici QR per entrare |
-| Sistema | Terminale, riavvio del browser, riposo, riavvio e spegnimento |
+Si apre e si chiude con il tasto menu del telecomando, o con il pulsante Menu dell'app. Ci si muove con le frecce e OK oppure con l'air mouse; Indietro o un clic fuori dal pannello lo chiudono.
 
-Durante un video: OK mette in pausa, sinistra e destra saltano 10 secondi, su e giù un minuto, Indietro torna a YouTube.
+| Sezione | Pulsante | Cosa fa |
+|---|---|---|
+| App | YouTube | La pagina iniziale di YouTube |
+| | Cerca | Ricerca con tastiera a schermo |
+| | Iscrizioni, Cronologia | Le pagine del tuo account YouTube |
+| | USB e file | Film, musica e foto da una [chiavetta USB](#film-da-chiavetta-usb) o dalla memoria del mini PC |
+| | Invia dal telefono | Collega un telefono. In **Schermo** puoi sostituirlo con Web Video Caster |
+| Giochi | Impostore, Crono Mania, Scarabocchio, Chi l'ha detto? | Apre la sala dei [giochi](#giochi) con quel gioco già scelto e mostra i codici QR per entrare. Se c'è una partita in corso, torna a quella |
+| Strumenti | Altri video | Mostra o nasconde consigliati e commenti sotto il video |
+| | Ricarica | Ricarica la pagina |
+| | Schermo | Schermo intero, grandezza dei testi, scelta del lettore e dell'app per il telefono |
+| | Sistema audio | Toglie il muto e riavvia l'audio HDMI se è sparito |
+| | Test internet | Misura velocità e ritardo |
+| | Sistema | Terminale, riavvio del browser, riposo, riavvio e spegnimento |
+
+Durante un video: OK mette in pausa, sinistra e destra saltano 10 secondi, su e giù un minuto, Indietro torna a YouTube. Il tasto menu mostra titolo e avanzamento: per aprire il menu chiudi prima il video.
+
+## Film da chiavetta USB
+
+Dalla versione 1.14.0. Inserisci la chiavetta nel mini PC e apri **USB e file** dal menu: la chiavetta compare da sola nel giro di qualche secondo.
+
+- Scegli la chiavetta, oppure **Memoria del mini PC** per i file nella cartella dell'utente `tv`. Si vedono solo cartelle, film, musica e foto.
+- OK su un film lo fa partire in mpv, con gli stessi tasti dei video di YouTube. Indietro chiude il film e torna all'elenco.
+- Di ogni film si ricorda il punto in cui eri arrivato: la volta dopo puoi scegliere **Riprendi** o **Dall'inizio**.
+- Se il file ha più lingue, parte l'audio in italiano. I sottotitoli con lo stesso nome del film (`Film.mkv` e `Film.srt`) si caricano da soli.
+- La chiavetta è aperta in sola lettura: a film chiuso puoi staccarla senza espellerla.
+
+Si leggono le chiavette e i dischi USB in FAT32, exFAT, NTFS ed ext4. Per copiare film nella memoria del mini PC usa `scp` da un computer verso una cartella dell'utente `tv`, per esempio `/home/tv/Film`.
 
 ## Aggiornamenti
 
@@ -210,10 +271,10 @@ Installando TvBoxEight permetti a questo repository di aggiornare il tuo mini PC
 | Cartella | Contenuto |
 |---|---|
 | `salotto-ext` | Estensione di Chromium: menu, tastiera, telecomando, adattamenti di YouTube |
-| `tvbox-deploy/salotto-yt` | Servizio Python: prepara i video con yt-dlp, comanda mpv, riceve i link dal telefono, gestisce i giochi |
+| `tvbox-deploy/salotto-yt` | Servizio Python: prepara i video con yt-dlp, comanda mpv, riceve i link dal telefono, apre i file da USB, gestisce i giochi |
 | `tvbox-deploy` | Installazione, protezioni, aggiornamenti e riposo |
 | `android-app` | App Android in Java, senza librerie esterne |
-| `tests` | Prove automatiche dei giochi |
+| `tests` | Prove automatiche dei giochi e del pannello dei file |
 | `docs` | Manuale di Debian e schermate |
 
 "Salotto" era il primo nome del progetto ed è rimasto in alcuni file.
@@ -225,7 +286,7 @@ Telecomando ──▶ keyd ──▶ estensione ──▶ salotto-yt (porta 7788
 Telefoni degli amici ──pagina di gioco──▶ salotto-yt (porta 7790) ◀── pannello "Giochi" dell'estensione
 ```
 
-**Prove automatiche dei giochi** (serve solo Python):
+**Prove automatiche** (serve solo Python):
 
 ```bash
 python -m unittest discover tests
@@ -243,6 +304,7 @@ La prima volta crea una tua chiave di firma. Un'app compilata da te non può agg
 
 - **L'app non trova la TV:** il telefono deve usare il Wi-Fi di casa, non la rete ospiti né una VPN.
 - **"Il video non si apre":** il link è scaduto, protetto o non è un link diretto. Prova a riaprire il video e a inviarlo di nuovo.
+- **La chiavetta non compare in "USB e file":** premi **Aggiorna**; se non basta, aggiorna il mini PC (serve `udisks2`, che arriva con la 1.14.0) e prova un'altra porta USB.
 - **Nessun audio:** premi "Sistema audio" nel menu.
 - **YouTube non parte più in mpv:** di solito basta aggiornare yt-dlp, con `sudo yt-dlp -U`.
 - **Schermo nero o immagine a scatti:** vedi il capitolo 13 del [manuale](docs/manuale-debian.md).

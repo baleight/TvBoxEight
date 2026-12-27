@@ -102,12 +102,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .then(sendResponse);
       return true;
     }
+    if (msg.op === "media") {
+      // Pannello "File": elenco di una cartella (o delle chiavette) e avvio di un file in mpv.
+      if (!["elenco", "apri"].includes(msg.cmd)) return;
+      const q = new URLSearchParams({ op: msg.cmd });
+      if (typeof msg.path === "string" && msg.path.length <= 4096) q.set("path", msg.path);
+      if (/^\/dev\/[\w\/-]{1,64}$/.test(msg.dev || "")) q.set("dev", msg.dev);
+      if (Number.isFinite(msg.t) && msg.t > 0) q.set("t", String(Math.floor(msg.t)));
+      fetch(`${TV_SERVICE}/media?${q}`, { headers: TV_HEADERS, signal: AbortSignal.timeout(45000) })
+        .then((r) => r.json())
+        .catch((e) => ({ ok: false, error: String(e) }))
+        .then(sendResponse);
+      return true;
+    }
     if (msg.op === "game") {
       // Pannello "Giochi": apre la partita, la segue e la comanda.
       if (!["apri", "stato", "gioco", "modo", "tempo", "avvia", "svela", "avanti", "lobby", "chiudi"].includes(msg.cmd)) return;
       const q = new URLSearchParams({ op: msg.cmd });
-      if (["facile", "confusa", "difficile"].includes(msg.mode)) q.set("mode", msg.mode);
-      if (["impostore", "crono"].includes(msg.game)) q.set("game", msg.game);
+      if (["facile", "confusa", "difficile", "classico", "imprevisti", "breve", "lunga"].includes(msg.mode)) q.set("mode", msg.mode);
+      if (["impostore", "crono", "scarabocchio", "chi"].includes(msg.game)) q.set("game", msg.game);
       if (["10", "20", "30"].includes(msg.time)) q.set("time", msg.time);
       fetch(`${TV_SERVICE}/gioco?${q}`, { headers: TV_HEADERS, signal: AbortSignal.timeout(15000) })
         .then((r) => r.json())

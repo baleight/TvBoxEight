@@ -4,56 +4,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Giochi · TvBoxEight</title>
 <style>
-  body { margin: 0 auto; max-width: 520px; padding: 24px 18px; background: #0d0f12; color: #f5f6f8;
+  /* --c è il colore del gioco (vedi GAMES): lo stesso sulla TV. */
+  :root { --c: #ffb224; --bg: #0d0f12; --box: #171a20; --key: #262b34; --line: #3a3f4a; --text: #f5f6f8; --muted: #b4bac6;
+          --ink: #14161a; --good: #5fd38a; --bad: #ff8a80; color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0 auto; max-width: 520px; padding: 14px 16px 28px; background: var(--bg); color: var(--text);
          font: 17px/1.45 system-ui, sans-serif; }
-  h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 24px 0 8px; }
-  p { color: #b4bac6; margin: 0 0 16px; } b { color: #f5f6f8; }
+  svg.i { display: block; width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  header .logo { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--c);
+                 color: var(--ink); font-size: 28px; }
+  h1 { flex: 1; min-width: 0; font-size: 23px; line-height: 1.15; margin: 0; } h2 { font-size: 18px; margin: 24px 0 10px; }
+  #points { padding: 6px 12px; border-radius: 999px; background: var(--box); font-weight: 700; white-space: nowrap; }
+  p { color: var(--muted); margin: 0 0 14px; } b { color: var(--text); }
   label { display: block; margin: 14px 0 6px; font-weight: 600; }
-  input { box-sizing: border-box; width: 100%; padding: 14px; font: inherit; color: inherit; background: #14161a;
-          border: 2px solid #3a3f4a; border-radius: 12px; }
-  input:focus { outline: none; border-color: #ffb224; }
-  button, .btn { display: block; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 14px 10px; border: 0;
-                 border-radius: 12px; background: #282c34; color: inherit; font: 600 17px system-ui, sans-serif;
-                 text-align: center; text-decoration: none; }
-  button:disabled { opacity: .5; }
-  .main { background: #ffb224; color: #1a1200; }
-  .quiet { background: none; color: #b4bac6; margin-top: 28px; }
+  input { width: 100%; padding: 16px; font: inherit; font-size: 19px; color: inherit; background: var(--box);
+          border: 2px solid var(--line); border-radius: 14px; }
+  input:focus { outline: none; border-color: var(--c); }
+  button, .btn { display: block; width: 100%; min-height: 52px; margin-top: 12px; padding: 14px 10px; border: 0; border-radius: 14px;
+                 background: var(--key); color: inherit; font: 600 17px system-ui, sans-serif; text-align: center; text-decoration: none; }
+  button:active { transform: scale(.97); } button:disabled { opacity: .5; }
+  button:focus-visible, .btn:focus-visible, #card:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .main { background: var(--c); color: var(--ink); font-size: 19px; }
+  .quiet { background: none; color: var(--muted); margin-top: 20px; }
   .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-  .row button { font-size: 15px; padding: 12px 4px; }
-  .row .on { outline: 3px solid #ffb224; outline-offset: -3px; }
-  ul, ol { list-style: none; margin: 0 0 16px; padding: 0; }
+  .row button { margin: 0; font-size: 16px; padding: 12px 4px; }
+  .on { outline: 3px solid var(--c); outline-offset: -3px; }
+
+  /* Giocatori: un pallino colorato con l'iniziale, uguale sulla TV */
+  .av { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; color: var(--ink);
+        font-size: 16px; font-weight: 700; line-height: 1; }
+  ul, ol { list-style: none; margin: 0 0 14px; padding: 0; }
   ul { display: flex; flex-wrap: wrap; gap: 8px; }
-  ul li { padding: 6px 12px; border-radius: 999px; background: #1c1f25; }
-  li.away { opacity: .45; } ul li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
-  ol li { display: flex; gap: 10px; padding: 10px 14px; margin-top: 6px; border-radius: 12px; background: #1c1f25; }
-  ol li.me { outline: 2px solid #ffb224; outline-offset: -2px; }
-  ol .n { flex: 1; overflow-wrap: anywhere; } ol .g { color: #ffb224; } ol .s { font-weight: 700; }
-  #card, .box { margin: 8px 0 16px; padding: 28px 16px; border-radius: 18px; background: #14161a;
-                border: 2px solid #3a3f4a; text-align: center; }
-  #card { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-          user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
-  #card.open { border-color: #ffb224; }
-  .big { font-size: 38px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-  .small { color: #b4bac6; margin-top: 8px; }
-  #card.open .small { color: #f5f6f8; font-size: 21px; }
-  .event { font-size: 25px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-  #bar { height: 10px; border-radius: 5px; background: #282c34; overflow: hidden; margin: 0 0 6px; }
-  #bar div { height: 100%; width: 100%; background: #ffb224; transition: width .25s linear; }
-  #options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  #options button { margin: 0; padding: 22px 4px; font-size: 26px; }
-  #year { font-size: 30px; text-align: center; }
-  .first { font-size: 21px; color: #f5f6f8; }
-  #msg { min-height: 26px; margin-top: 16px; overflow-wrap: anywhere; }
+  ul li { display: flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; border-radius: 999px; background: var(--box); overflow-wrap: anywhere; }
+  li.away { opacity: .45; } li.me { outline: 2px solid var(--c); outline-offset: -2px; }
+  li small { color: var(--muted); }
+  ol li { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 10px; margin-top: 6px; border-radius: 14px; background: var(--box); }
+  ol .r { width: 20px; text-align: center; color: var(--muted); font-weight: 700; }
+  ol .first-place .r { color: var(--c); }
+  ol .n { flex: 1; min-width: 0; overflow-wrap: anywhere; } ol .g { color: var(--c); font-size: 15px; text-align: right; overflow-wrap: anywhere; }
+  ol .s { min-width: 24px; text-align: right; font-size: 20px; font-weight: 700; }
+
+  /* A che punto siamo, quanti hanno finito, quanto tempo resta */
+  #where { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--muted); font-size: 15px; }
+  #clock { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  #secs { min-width: 38px; font-size: 28px; font-weight: 700; line-height: 1; text-align: right; color: var(--c); font-variant-numeric: tabular-nums; }
+  #bar { flex: 1; height: 12px; border-radius: 6px; background: var(--key); overflow: hidden; }
+  #bar div { height: 100%; border-radius: 6px; background: var(--c); transform-origin: 0 0; transition: transform .25s linear; }
+  #clock.low #secs { color: var(--bad); } #clock.low #bar div { background: var(--bad); }
+
+  .box, #card, #status { margin: 0 0 16px; padding: 24px 16px; border-radius: 20px; background: var(--box); text-align: center; }
+  #card { min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+          border: 3px dashed var(--line); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  #card svg { font-size: 54px; color: var(--c); }
+  #card.open { border: 3px solid var(--c); }
+  #card.open.impostor { background: #3a1620; }
+  .big { font-size: 34px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  .small { color: var(--muted); } #card.open .small { color: var(--text); font-size: 20px; }
+  .event { font-size: 24px; font-weight: 700; line-height: 1.28; overflow-wrap: anywhere; }
+  .first { font-size: 20px; line-height: 1.3; color: var(--text); font-weight: 600; }
+  .verdict { padding: 14px 16px; border-radius: 14px; background: var(--box); font-size: 19px; font-weight: 600; color: var(--text); text-align: center; }
+  .verdict.good { background: var(--good); color: var(--ink); } .verdict.bad { color: var(--bad); }
+  #status .mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%;
+                  background: var(--key); color: var(--c); font-size: 36px; }
+  #status.ok .mark { background: var(--good); color: var(--ink); }
+  #status p { margin: 6px 0 0; }
+
+  #steps { margin: 0 0 8px; }
+  #steps li { background: none; padding: 4px 0; align-items: flex-start; }
+  #steps .k { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--key);
+              color: var(--c); font-weight: 700; font-size: 15px; }
+  #options, #gnames, #games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #options button { margin: 0; min-height: 84px; font-size: 29px; }
+  #gnames button { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px; font-size: 18px; text-align: left; overflow-wrap: anywhere; }
+  #options .on, #gnames .on { opacity: 1; background: var(--c); color: var(--ink); }
+  #year { font-size: 34px; text-align: center; }
+  #games button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; margin: 0; font-size: 16px; }
+  #games svg { font-size: 32px; color: var(--g); }
+  #games .on { outline-color: var(--g); }
+  #start { position: sticky; bottom: 12px; min-height: 60px; box-shadow: 0 0 0 8px var(--bg); }
+  #start:disabled { opacity: 1; background: var(--key); color: var(--muted); }
+  #lead { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--line); }
+
+  .twist { padding: 10px 14px; border-radius: 14px; background: var(--c); color: var(--ink); font-weight: 700; text-align: center; }
+  .idea { display: flex; min-height: 0; margin-top: 8px; text-align: left; font-weight: 400; padding: 12px 14px; }
+  .paper { display: block; width: 100%; background: #fff; border-radius: 14px; }
+  .paper polyline { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+  #sprompt .paper { max-width: min(100%, 48vh); margin: 0 auto; }
+  #tela { display: block; margin: 0 auto; background: #fff; border-radius: 14px; touch-action: none;
+          user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #inks { display: flex; justify-content: space-between; margin: 12px 4px; }
+  #inks button { width: 46px; height: 46px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; border: 3px solid var(--bg);
+                 box-shadow: 0 0 0 2px #7b8291; }
+  #inks .on { outline: 0; box-shadow: 0 0 0 4px #fff; transform: scale(1.08); }
+  #sentries button { text-align: left; background: var(--box); border: 2px solid var(--line); padding: 10px 12px; }
+  #sentries small { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-weight: 400; font-size: 15px; }
+  #sentries .paper { max-width: 230px; }
+  #msg { position: fixed; z-index: 2; left: 16px; right: 16px; top: 12px; max-width: 488px; margin: 0 auto; padding: 14px 16px; border-radius: 14px;
+         background: #fff; color: var(--ink); font-weight: 600; text-align: center; overflow-wrap: anywhere; }
+  #msg:empty { display: none; }
+  .enter { animation: enter .2s ease-out; }
+  @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   [hidden] { display: none !important; }
 </style>
-<h1 id="title">Giochi</h1>
+<header id="top"><span class="logo" id="logo"></span><h1 id="title">Giochi</h1><span id="points" hidden></span></header>
 
 <div id="join" hidden>
-  <p id="nocode" hidden>Per entrare inquadra con la fotocamera il codice QR della partita sulla TV.</p>
+  <p id="nocode" class="box" hidden>Per entrare inquadra con la fotocamera il codice QR della partita sulla TV.</p>
   <form id="form">
-    <p>Scrivi il tuo nome per entrare nella partita sulla TV.</p>
-    <label for="name">Il tuo nome</label>
-    <input id="name" maxlength="16" autocomplete="given-name" required>
+    <p class="first">Come ti chiami?</p>
+    <input id="name" maxlength="16" autocomplete="given-name" aria-label="Il tuo nome" placeholder="Il tuo nome" required>
     <button class="main">Entra nella partita</button>
   </form>
   <div id="app" hidden>
@@ -65,89 +127,183 @@
 </div>
 
 <div id="game" hidden>
+  <div id="where"><span id="stage"></span><span id="ready"></span></div>
+  <div id="clock" hidden><span id="secs"></span><div id="bar"><div></div></div></div>
+  <!-- Fatto, oppure arrivato a partita iniziata: non c'è niente da toccare -->
+  <div id="status" hidden><div class="mark"></div><div class="event" id="stitle"></div><p id="stext2"></p></div>
+
   <div id="wait" hidden>
-    <p id="hello"></p>
-    <p id="rules"></p>
+    <p class="first" id="hello"></p>
+    <ol id="steps"></ol>
   </div>
 
   <!-- Impostore -->
   <div id="round" hidden>
-    <p id="roundinfo"></p>
     <div id="card" role="button" tabindex="0" aria-label="Tieni premuto per vedere la tua carta">
-      <div class="big" id="cardbig"></div><div class="small" id="cardsmall"></div>
+      <span id="cardicon"></span><div class="big" id="cardbig"></div><div class="small" id="cardsmall"></div>
     </div>
+    <p class="verdict" id="first"></p>
     <p id="cardhelp">Non farla vedere a nessuno. A turno dite una parola che c'entra con la vostra, senza svelarla.</p>
-    <p class="first" id="first"></p>
   </div>
   <div id="reveal" hidden>
-    <p class="first" id="who"></p>
-    <p id="word"></p>
+    <div class="box"><div class="small" id="wholabel"></div><div class="big" id="who"></div></div>
+    <p class="first" id="word"></p>
     <p id="had"></p>
   </div>
 
   <!-- Crono Mania -->
   <div id="question" hidden>
-    <p id="qinfo"></p>
-    <div class="box"><div class="event" id="event"></div><div class="small">In che anno?</div></div>
-    <div id="bar"><div></div></div>
-    <p id="secs"></p>
+    <div class="box"><div class="small">In che anno?</div><div class="event" id="event"></div></div>
     <div id="options"></div>
     <form id="yearform">
-      <label for="year">Anno</label>
-      <input id="year" type="number" inputmode="numeric" min="1" max="9999" autocomplete="off" required>
+      <input id="year" type="number" inputmode="numeric" min="1" max="9999" autocomplete="off" aria-label="Anno" placeholder="Anno" required>
       <button class="main">Invia</button>
     </form>
-    <p class="first" id="sent"></p>
   </div>
   <div id="answer" hidden>
-    <p id="ainfo"></p>
-    <div class="box"><div class="small" id="aevent" style="margin:0 0 8px"></div><div class="big" id="ayear"></div></div>
-    <p class="first" id="mine"></p>
+    <div class="box"><div class="small" id="aevent"></div><div class="big" id="ayear"></div></div>
+    <p class="verdict" id="mine"></p>
     <p id="nextinfo"></p>
   </div>
   <div id="end" hidden>
-    <div class="box"><div class="small" style="margin:0 0 8px">Partita finita</div><div class="big" id="winner"></div></div>
+    <div class="box"><div class="small">Partita finita</div><div class="big" id="winner"></div></div>
   </div>
 
-  <h2 id="count"></h2>
-  <ul id="players"></ul>
-  <ol id="board"></ol>
+  <!-- Scarabocchio -->
+  <div id="step" hidden>
+    <p class="twist" id="stwist"></p>
+    <div id="swrite">
+      <p class="first" id="sask"></p>
+      <div id="sprompt"></div>
+      <form id="sform">
+        <label for="stext" id="slabel"></label>
+        <input id="stext" maxlength="60" autocomplete="off" required>
+        <button class="main">Consegna</button>
+      </form>
+      <div id="sideas"></div>
+    </div>
+    <div id="sdraw">
+      <div class="box" style="padding:10px 14px;margin-bottom:12px"><div class="small">Disegna</div><div class="event" id="sword"></div></div>
+      <canvas id="tela" aria-label="Foglio su cui disegnare col dito"></canvas>
+      <div id="inks"></div>
+      <div class="row">
+        <button type="button" id="undo">Annulla</button>
+        <button type="button" id="wipe">Cancella</button>
+        <button type="button" class="main" id="give">Consegna</button>
+      </div>
+    </div>
+  </div>
+  <div id="sshow" hidden>
+    <div class="box"><div class="big" id="showbig"></div><div class="small" id="showsmall"></div></div>
+  </div>
+  <div id="svote" hidden>
+    <p class="first" id="vask">Qual è il passaggio più divertente?</p>
+    <div id="sentries"></div>
+  </div>
+
+  <!-- Chi l'ha detto? -->
+  <div id="cwrite" hidden>
+    <div class="box"><div class="event" id="cq"></div></div>
+    <form id="cform">
+      <input id="ctext" maxlength="60" autocomplete="off" aria-label="La tua risposta" placeholder="La tua risposta" required>
+      <button class="main">Invia</button>
+      <p style="margin-top:12px">Nessuno saprà che è tua, finché la TV non lo svela.</p>
+    </form>
+  </div>
+  <div id="cguess" hidden>
+    <div class="box"><div class="small" id="gq"></div><div class="event" id="gtext"></div></div>
+    <p class="first" id="gask">Chi l'ha detto?</p>
+    <div id="gnames"></div>
+  </div>
+  <div id="cauthor" hidden>
+    <div class="box"><div class="small" id="rtext"></div><div class="big" id="rwho"></div></div>
+    <p class="verdict" id="rmine"></p>
+    <p id="rnext"></p>
+  </div>
+
+  <div id="people">
+    <h2 id="count"></h2>
+    <ul id="players"></ul>
+    <ol id="board"></ol>
+  </div>
+  <p id="guest" class="verdict" hidden></p>
   <div id="host" hidden>
     <div id="pick">
-      <div class="row" id="games">
-        <button type="button" data-game="impostore">Impostore</button>
-        <button type="button" data-game="crono">Crono Mania</button>
-      </div>
-      <div class="row" id="modes" style="margin-top:8px"></div>
-      <div class="row" id="times" style="margin-top:8px">
-        <button type="button" data-time="10">10 secondi</button>
-        <button type="button" data-time="20">20 secondi</button>
-        <button type="button" data-time="30">30 secondi</button>
-      </div>
+      <h2>Scegli il gioco</h2>
+      <div id="games"></div>
+      <h2>Come si gioca</h2>
+      <div class="row" id="modes"></div>
       <p id="modeinfo" style="margin-top:10px"></p>
+      <div id="times">
+        <h2>Tempo per rispondere</h2>
+        <div class="row">
+          <button type="button" data-time="10">10 secondi</button>
+          <button type="button" data-time="20">20 secondi</button>
+          <button type="button" data-time="30">30 secondi</button>
+        </div>
+      </div>
       <button type="button" class="main" id="start"></button>
     </div>
-    <button type="button" class="main" id="show" hidden>Svela l'impostore</button>
-    <button type="button" id="next" hidden>Avanti</button>
-    <button type="button" id="stop" hidden>Interrompi la partita</button>
+    <div id="lead">
+      <p style="margin:12px 0 0">Conduci tu la partita:</p>
+      <button type="button" class="main" id="show" hidden>Svela l'impostore</button>
+      <button type="button" id="next" hidden>Avanti</button>
+      <button type="button" id="stop" hidden>Interrompi la partita</button>
+    </div>
   </div>
-  <p id="guest" hidden></p>
   <button type="button" class="quiet" id="leave">Esci dalla partita</button>
 </div>
 <div id="msg" role="status"></div>
 <script>
   const $ = (id) => document.getElementById(id);
-  const say = (t) => { $("msg").textContent = t; };
+  // Avviso in alto; se ne va da solo, a meno che keep dica che la situazione dura.
+  let sayTimer = 0;
+  const say = (t, keep) => {
+    clearTimeout(sayTimer);
+    $("msg").textContent = t;
+    if (t && !keep) sayTimer = setTimeout(() => say(""), 5000);
+  };
+  // Icone a tratto: quelle dei giochi sono le stesse del menu sulla TV (ui.js).
+  const PATHS = {
+    giochi: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+    impostore: '<path d="M3 11h18M6 11l2-6h8l2 6"/><circle cx="7.5" cy="16" r="3"/><circle cx="16.5" cy="16" r="3"/><path d="M10.5 16h3"/>',
+    crono: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    scarabocchio: '<path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4M13 21h8"/>',
+    chi: '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M9.8 8.7a2.3 2.3 0 1 1 3.4 2c-.8.4-1.2.8-1.2 1.6M12 14.4h.01"/>',
+    ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    attendi: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    dito: '<path d="M9 12V5a2 2 0 0 1 4 0v6l4.6 1a2 2 0 0 1 1.5 2.3L18 20H10l-4.4-5a1.7 1.7 0 0 1 2.5-2.3z"/>',
+  };
+  const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${PATHS[n]}</svg>`;
+  // Colore dei giocatori, nell'ordine in cui sono entrati: lo stesso sulla TV (remote.js).
+  const COLORS = ["#ffb224", "#5cb8ff", "#ff8fa3", "#5fd38a", "#c3a6ff", "#ff9f5a", "#4fd6cf", "#f2e05c", "#f59ae8", "#a9c7a0", "#9fb4ff", "#d8b08c"];
+  function avatar(name) {
+    const el = document.createElement("span"), i = (state?.players || []).findIndex((p) => p.name === name);
+    el.className = "av"; el.setAttribute("aria-hidden", "true");
+    el.style.background = COLORS[i] || "#b4bac6";
+    el.textContent = ([...name][0] || "?").toUpperCase();
+    return el;
+  }
   const GAMES = {
-    impostore: { name: "Impostore", rules: "Tutti ricevono la stessa parola, tranne uno. Scopritelo parlando.", modes: {
+    impostore: { name: "Impostore", color: "#ff8fa3", steps: ["Tutti ricevono in segreto la stessa parola, tranne uno: l'impostore.", "A turno dite a voce una parola che c'entra, senza svelarla.", "Decidete insieme chi è l'impostore, poi svelatelo."], modes: {
       facile: ["Facile", "L'impostore riceve un aiuto e sa di esserlo."],
       confusa: ["Confusing", "L'impostore riceve una parola simile e non sa di esserlo."],
       difficile: ["Difficile", "L'impostore non riceve niente e sa di esserlo."] } },
-    crono: { name: "Crono Mania", rules: "La TV mostra un evento: indovina l'anno prima che scada il tempo.", modes: {
+    crono: { name: "Crono Mania", color: "#5cb8ff", steps: ["La TV mostra un evento.", "Rispondi qui con l'anno, prima che scada il tempo.", "Dieci domande: vince chi fa più punti."], modes: {
       facile: ["Facile", "Quattro anni tra cui scegliere: 1 punto a chi indovina."],
       difficile: ["Difficile", "L'anno si scrive: 3 punti all'anno esatto, 2 a chi va più vicino, 1 a chi sbaglia di 10 anni al massimo."] } },
+    scarabocchio: { name: "Scarabocchio", color: "#5fd38a", steps: ["Scrivi una frase.", "Un altro la disegna, quello dopo scrive che cosa vede, e così via.", "La TV scopre i fogli e votate il passaggio più divertente."], modes: {
+      classico: ["Classico", "Si disegna senza sorprese."],
+      imprevisti: ["Imprevisti", "A ogni giro di disegni una regola in più: un solo tratto, tempo dimezzato, inchiostro che svanisce o l'altra mano."] } },
   };
+  GAMES.chi = { name: "Chi l'ha detto?", color: "#c3a6ff", steps: ["La TV fa una domanda e tutti rispondono in segreto.", "Le risposte escono una per volta: indovina chi l'ha scritta.", "Un punto se indovini, e uno per ogni giocatore che inganni."], modes: {
+    breve: ["Breve", "Tre domande. 1 punto a chi indovina l'autore, 1 all'autore per ogni giocatore che sbaglia."],
+    lunga: ["Lunga", "Sei domande. 1 punto a chi indovina l'autore, 1 all'autore per ogni giocatore che sbaglia."] } };
+  const TWISTS = { unico: "Un solo tratto: non staccare il dito!", meta: "Tempo dimezzato!",
+                   svanisce: "Inchiostro che svanisce!", mano: "Disegna con l'altra mano!" };
+  const BUSY = ["round", "domanda", "risposta", "passo", "mostra", "voto", "esito", "scrittura", "sospetti", "autore"];
   const points = (n) => (n === 1 ? "1 punto" : n + " punti");
+  const OVER = "La partita è finita. Per giocare ancora inquadra il codice sulla TV.";
   const inApp = new URLSearchParams(location.search).has("app");
   const code = (new URLSearchParams(location.hash.slice(1)).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   // Il gettone vale per una partita: con un codice nuovo quello vecchio non serve più.
@@ -155,9 +311,12 @@
   try { saved = JSON.parse(localStorage.getItem("gioco")) || {}; } catch { /* nessuna partita salvata */ }
   if (code && saved.code !== code) saved = {};
   let token = saved.token || null, state = null, drawn = "", held = false, sure = {}, until = 0, asked = "";
+  let stepKey = "", voteKey = "", autoKey = "", sending = false;  // Scarabocchio
+  let moment = "", writeKey = "", guessKey = "";  // Chi l'ha detto?
 
   function forget() {
     token = state = null; drawn = "";
+    $("top").hidden = false;
     localStorage.removeItem("gioco");
     render();
   }
@@ -165,13 +324,13 @@
     try {
       const r = await fetch(path, { method: body ? "POST" : "GET", body: body && JSON.stringify(body),
         headers: { "Content-Type": "application/json", "X-TvBox": "1", ...(token && { Authorization: "Bearer " + token }) } });
-      if (r.status === 401) { forget(); return { ok: false, gone: true, error: "la partita è finita" }; }
+      if (r.status === 401) { forget(); return { ok: false, gone: true }; }
       return await r.json();
     } catch { return null; }
   }
   const act = async (body) => {
     const r = await call("/gioco/azione", body);
-    say(!r ? "La TV non risponde." : r.ok || r.gone ? "" : "Non riuscito: " + r.error);
+    say(!r ? "La TV non risponde." : r.gone ? OVER : r.ok ? "" : "Non riuscito: " + r.error, r?.gone);
     if (r) await poll();
     return r?.ok;
   };
@@ -179,41 +338,80 @@
   function showCard() {
     const c = state?.card, open = held && !!c;
     $("card").classList.toggle("open", open);
+    $("card").classList.toggle("impostor", open && !!c.impostor);
+    $("cardicon").innerHTML = open ? "" : icon("dito");
     $("cardbig").textContent = !open ? "Tieni premuto" : c.impostor ? "Sei l'impostore" : c.word;
     $("cardsmall").textContent = !open ? "per vedere la tua carta"
       : !c.impostor ? "è la tua parola" : c.hint ? "Aiuto: " + c.hint : "Non hai nessuna parola";
   }
 
   // Il tempo lo tiene la TV; tra una risposta e l'altra il conto alla rovescia scorre da solo.
+  const TIMED = ["domanda", "passo", "scrittura", "sospetti", "voto"];
   function showTime() {
     const s = state;
     if (!token || !s || s.left == null) return;
-    const left = Math.max(0, (until - performance.now()) / 1000);
-    if (s.phase === "domanda") {
-      $("bar").firstElementChild.style.width = Math.min(100, (left / s.time) * 100) + "%";
-      $("secs").textContent = left > 0 ? `Tempo: ${Math.ceil(left)} secondi` : "Tempo scaduto";
-    } else if (s.phase === "risposta") {
-      $("nextinfo").textContent = s.last ? "Era l'ultima domanda: tra poco la classifica finale."
-        : `Prossima domanda tra ${Math.ceil(left)} secondi.`;
+    const left = Math.max(0, (until - performance.now()) / 1000), secs = Math.ceil(left);
+    if (TIMED.includes(s.phase)) {
+      $("bar").firstElementChild.style.transform = `scaleX(${Math.min(1, left / (s.time || left || 1))})`;
+      $("secs").textContent = secs;
+      $("clock").classList.toggle("low", left <= 5);
     }
+    if (s.phase === "risposta") $("nextinfo").textContent = s.last ? "Era l'ultima domanda: tra poco la classifica finale." : `Prossima domanda tra ${secs} secondi.`;
+    if (s.phase === "autore") $("rnext").textContent = s.last ? "Era l'ultima: tra poco la classifica finale." : `Si continua tra ${secs} secondi.`;
+    // Allo scadere il telefono consegna da solo quello che c'è.
+    if (left > 0 || s.waiting || s.sent) return;
+    if (s.phase === "passo" && autoKey !== stepKey) { autoKey = stepKey; deliver(true); }
+    if (s.phase === "scrittura" && autoKey !== writeKey) { autoKey = writeKey; reply(true); }
   }
   setInterval(showTime, 250);
 
-  function person(tag, p, me, extra) {
+  function person(tag, p, me, extra, rank) {
     const li = document.createElement("li");
-    li.className = (p.away ? "away " : "") + (p.name === me ? "me" : "");
-    if (tag === "ul") { li.textContent = p.name + (p.host ? " ★" : ""); return li; }
-    for (const [cls, text] of [["n", p.name], ["g", extra], ["s", p.score]]) {
-      const span = document.createElement("span");
-      span.className = cls; span.textContent = text; li.append(span);
+    li.className = (p.away ? "away " : "") + (p.name === me ? "me " : "") + (rank === 1 ? "first-place" : "");
+    if (tag === "ul") {
+      li.append(avatar(p.name), p.name);
+      if (p.host) li.append(Object.assign(document.createElement("small"), { textContent: "★ conduce" }));
+      return li;
     }
+    const span = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+    li.append(span("r", rank), avatar(p.name), span("n", p.name), span("g", extra), span("s", p.score));
     return li;
+  }
+  const verdict = (id, text, good) => {
+    $(id).textContent = text;
+    $(id).className = "verdict" + (good === true ? " good" : good === false ? " bad" : "");
+  };
+  // Titolo della riga in alto: a che punto è la partita e quanti hanno finito.
+  function stage(s) {
+    const q = `Domanda ${s.round} di ${s.total}`;
+    return { round: `Round ${s.round}`, svelato: `Round ${s.round}`, domanda: q, risposta: q, scrittura: q,
+      sospetti: `${q} · risposta ${s.n} di ${s.of}`, autore: `${q} · risposta ${s.n} di ${s.of}`, passo: `Passaggio ${s.round} di ${s.total}`,
+      mostra: `Foglio ${s.sheet + 1} di ${s.total}`, voto: `Foglio ${s.sheet + 1} di ${s.total}`, esito: `Foglio ${s.sheet + 1} di ${s.total}` }[s.phase] || "";
+  }
+  function ready(s) {
+    if (["domanda", "scrittura", "sospetti"].includes(s.phase)) return `Pronti ${s.answered} su ${s.asked}`;
+    return ["passo", "voto"].includes(s.phase) ? `Pronti ${s.done.length} su ${s.total}` : "";
+  }
+  // Riquadro al posto dei comandi quando questo giocatore non ha niente da fare: [fatto, titolo, spiegazione].
+  function idle(s) {
+    if (s.waiting && [...TIMED, "round"].includes(s.phase)) return [false, "La partita è già iniziata", { round: "Giochi dal prossimo round.", passo: "Giochi dalla prossima partita.", voto: "Giochi dalla prossima partita." }[s.phase] || "Giochi dalla prossima domanda."];
+    if (s.phase === "domanda" && s.answer != null) return [true, `Hai risposto ${s.answer}`, "Aspetta gli altri e guarda la TV."];
+    if (s.phase === "scrittura" && s.sent) return [true, "Risposta inviata", "Aspetta gli altri e guarda la TV."];
+    if (s.phase === "sospetti" && s.mine) return [false, "Questa è la tua!", "Fai finta di niente."];
+    if (s.phase === "sospetti" && s.guess != null) return [true, `Hai scelto ${s.guess}`, "Aspetta gli altri e guarda la TV."];
+    if (s.phase === "passo" && s.sent) return [true, "Consegnato!", "Aspetta gli altri e guarda la TV."];
+    if (s.phase === "voto" && s.sent) return [true, "Voto registrato!", "Aspetta gli altri e guarda la TV."];
+    return null;
   }
 
   function render() {
     $("join").hidden = !!token;
     $("game").hidden = !token || !state;
-    document.title = $("title").textContent = (token && state ? GAMES[state.game].name : "Giochi");
+    const shown = token && state ? GAMES[state.game] : null;
+    document.title = $("title").textContent = shown ? shown.name : "Giochi";
+    document.documentElement.style.setProperty("--c", shown ? shown.color : "#ffb224");
+    if ($("logo").dataset.g !== (shown ? state.game : "giochi")) $("logo").innerHTML = icon($("logo").dataset.g = shown ? state.game : "giochi");
+    if (!shown) $("points").hidden = true;
     if (!token) {
       $("nocode").hidden = !!code;
       $("form").hidden = !code;
@@ -226,79 +424,149 @@
     if (key === drawn) { showTime(); return; }
     drawn = key;
     const s = state, game = GAMES[s.game], present = s.players.filter((p) => !p.away);
-    const busy = ["round", "domanda", "risposta"].includes(s.phase);
+    const busy = BUSY.includes(s.phase);
     for (const [id, phase] of [["wait", "attesa"], ["round", "round"], ["reveal", "svelato"],
-      ["question", "domanda"], ["answer", "risposta"], ["end", "fine"]]) $(id).hidden = s.phase !== phase;
-    $("hello").textContent = `Ciao ${s.name}. Sei in partita: tieni aperta questa pagina.`;
-    $("rules").textContent = game.rules;
+      ["question", "domanda"], ["answer", "risposta"], ["end", "fine"], ["step", "passo"], ["svote", "voto"],
+      ["cwrite", "scrittura"], ["cguess", "sospetti"], ["cauthor", "autore"]]) $(id).hidden = s.phase !== phase;
+    $("sshow").hidden = !["mostra", "esito"].includes(s.phase);
+    $("stage").textContent = stage(s); $("ready").textContent = ready(s);
+    $("where").hidden = !stage(s);
+    $("clock").hidden = !TIMED.includes(s.phase) || s.left == null;
+    const rest = busy && idle(s);
+    $("status").hidden = !rest;
+    if (rest) {
+      $("status").classList.toggle("ok", rest[0]);
+      $("status").firstElementChild.innerHTML = icon(rest[0] ? "ok" : "attendi");
+      $("stitle").textContent = rest[1]; $("stext2").textContent = rest[2];
+    }
+    const mine = s.players.find((p) => p.name === s.name);
+    $("points").hidden = s.game === "impostore" || !mine || s.phase === "attesa";
+    $("points").textContent = points(mine?.score || 0);
+    $("hello").textContent = `Ciao ${s.name}, sei dentro! Tieni aperta questa pagina.`;
+    $("steps").replaceChildren(...game.steps.map((t, i) => {
+      const li = document.createElement("li"), k = Object.assign(document.createElement("span"), { className: "k", textContent: i + 1 });
+      li.append(k, t);
+      return li;
+    }));
+    // Schermata nuova: entra con un piccolo movimento e si riparte dall'alto.
+    if (moment !== s.game + s.phase + stage(s)) {
+      moment = s.game + s.phase + stage(s);
+      $("game").classList.remove("enter"); void $("game").offsetWidth; $("game").classList.add("enter");
+      scrollTo(0, 0);
+    }
 
     if (s.phase === "round") {
-      $("roundinfo").textContent = `Round ${s.round} · modalità ${game.modes[s.mode][0].toLowerCase()}`;
       $("card").hidden = $("cardhelp").hidden = s.waiting;
-      $("first").textContent = s.waiting ? "Il round è già iniziato: giochi dal prossimo." : "Inizia a parlare: " + s.first;
+      $("first").textContent = "Inizia a parlare " + (s.first === s.name ? "proprio tu!" : s.first);
       showCard();
     }
     if (s.phase === "svelato") {
       const r = s.reveal;
-      $("who").textContent = r.impostor ? "L'impostore era " + r.impostor : "L'impostore è uscito dalla partita";
+      $("wholabel").textContent = r.impostor ? "L'impostore era" : "Round interrotto";
+      $("who").textContent = r.impostor ? (r.impostor === s.name ? "Proprio tu!" : r.impostor) : "L'impostore è uscito";
       $("word").textContent = "La parola era: " + r.word;
       $("had").textContent = r.mode === "facile" ? "L'impostore aveva l'aiuto: " + r.had
         : r.mode === "confusa" ? "L'impostore aveva la parola: " + r.had : "L'impostore non aveva nessuna parola.";
     }
     if (s.phase === "domanda") {
-      $("qinfo").textContent = `Domanda ${s.round} di ${s.total} · hanno risposto ${s.answered} su ${s.asked}`;
       $("event").textContent = s.event;
       const open = !s.waiting && s.answer == null;
       $("options").hidden = !open || !s.options;
       $("yearform").hidden = !open || !!s.options;
-      $("sent").hidden = open;
-      $("sent").textContent = s.waiting ? "La partita è già iniziata: giochi dalla prossima domanda."
-        : `Risposta inviata: ${s.answer}. Aspetta gli altri.`;
       if (asked !== s.round + s.event) {  // domanda nuova: campo e pulsanti da capo
         asked = s.round + s.event;
         $("year").value = "";
         $("options").replaceChildren(...(s.options || []).map((y) => {
           const b = document.createElement("button");
           b.type = "button"; b.textContent = y;
-          b.onclick = () => answer(y);
+          b.onclick = () => { b.classList.add("on"); answer(y).then(() => b.classList.remove("on")); };
           return b;
         }));
         if (open && !s.options) $("year").focus();  // difficile: si scrive subito
       }
     }
     if (s.phase === "risposta") {
-      $("ainfo").textContent = `Domanda ${s.round} di ${s.total}`;
       $("aevent").textContent = s.event;
       $("ayear").textContent = s.year;
-      $("mine").textContent = s.waiting ? "Giochi dalla prossima domanda."
-        : s.answer == null ? "Non hai risposto in tempo."
-        : `Hai risposto ${s.answer}: ${s.points ? "+" + points(s.points) : "nessun punto"}.`;
+      verdict("mine", s.waiting ? "Giochi dalla prossima domanda." : s.answer == null ? "Non hai risposto in tempo."
+        : s.points ? `Hai risposto ${s.answer}: +${points(s.points)}!` : `Hai risposto ${s.answer}: nessun punto.`,
+        s.waiting ? null : !!s.points);
+    }
+    if (s.phase === "scrittura") {
+      $("cq").textContent = s.question;
+      $("cform").hidden = s.waiting || s.sent;
+      if (writeKey !== s.round + s.question) { writeKey = s.round + s.question; $("ctext").value = ""; }  // domanda nuova
+    }
+    if (s.phase === "sospetti") {
+      $("gq").textContent = s.question;
+      $("gtext").textContent = "«" + s.text + "»";
+      const open = !s.waiting && !s.mine && s.guess == null;
+      $("gask").hidden = $("gnames").hidden = !open;
+      if (open && guessKey !== s.round + "/" + s.n + s.text) {  // risposta nuova: pulsanti da capo
+        guessKey = s.round + "/" + s.n + s.text;
+        $("gnames").replaceChildren(...s.names.filter((n) => n !== s.name).map((n) => {
+          const b = document.createElement("button");
+          b.type = "button"; b.append(avatar(n), n);
+          b.onclick = async () => {
+            b.classList.add("on");
+            [...$("gnames").children].forEach((o) => (o.disabled = true));
+            if (!await act({ op: "rispondi", value: { n: s.n - 1, name: n } })) guessKey = "";  // non registrato: si può riprovare
+          };
+          return b;
+        }));
+      }
+    }
+    if (s.phase === "autore") {
+      $("rtext").textContent = "«" + s.text + "»";
+      $("rwho").textContent = "L'ha detto " + s.author;
+      const fooled = s.results.filter((r) => r.answer && r.answer !== "autore" && r.answer !== s.author).length;
+      verdict("rmine", s.waiting ? "Giochi dalla prossima domanda."
+        : s.mine ? (fooled ? `Hai ingannato ${fooled === 1 ? "un giocatore" : fooled + " giocatori"}: +${points(fooled)}!` : "Era la tua, e ti hanno riconosciuto.")
+        : s.guess == null ? "Non hai scelto in tempo."
+        : s.points ? `Indovinato: +${points(s.points)}!` : `Avevi detto ${s.guess}: sbagliato.`,
+        s.waiting ? null : s.mine ? !!fooled : !!s.points);
+    }
+    if (s.phase === "passo") renderStep(s); else fit();
+    if (s.phase === "voto") renderVote(s);
+    if (!$("sshow").hidden) {
+      $("showbig").textContent = s.phase === "mostra" ? "Guarda la TV" : "Ecco i voti";
+      $("showsmall").textContent = "Il foglio di " + s.owner;
     }
     const ranking = [...s.players].sort((a, b) => b.score - a.score);
     if (s.phase === "fine") {
       const top = ranking.filter((p) => p.score === ranking[0].score).map((p) => p.name);
-      $("winner").textContent = !ranking.length ? "" : top.length > 1 ? "Pari: " + top.join(", ") : "Ha vinto " + top[0];
+      $("winner").textContent = !ranking.length ? "" : top.length > 3 ? `Pari merito in ${top.length}` : top.length > 1 ? "Pari: " + top.join(", ") : top[0] === s.name ? "Hai vinto tu!" : "Ha vinto " + top[0];
     }
-    const board = s.game === "crono" && ["risposta", "fine"].includes(s.phase);
+    const board = s.game === "crono" && ["risposta", "fine"].includes(s.phase)
+      || s.game === "scarabocchio" && ["esito", "fine"].includes(s.phase)
+      || s.game === "chi" && ["autore", "fine"].includes(s.phase);
+    // Mentre si disegna o si scrive serve spazio: l'elenco torna appena si è consegnato.
+    $("people").hidden = busy && !board && !rest && s.phase !== "round";
     $("players").hidden = board;
     $("board").hidden = !board;
     $("count").textContent = board ? "Classifica" : `Giocatori (${present.length})`;
     const gained = Object.fromEntries((s.results || []).map((r) => [r.name, r]));
     if (board) $("board").replaceChildren(...ranking.map((p) => {
       const r = gained[p.name];
-      return person("ol", p, s.name, !r ? "" : r.answer == null ? "—" : `${r.answer}${r.points ? "  +" + r.points : ""}`);
+      return person("ol", p, s.name, !r ? "" : r.answer == null ? (r.points ? "+" + r.points : "—") : `${r.answer}${r.points ? "  +" + r.points : ""}`, 1 + ranking.filter((q) => q.score > p.score).length);
     }));
     else $("players").replaceChildren(...s.players.map((p) => person("ul", p, s.name)));
 
     $("host").hidden = !s.host;
     $("guest").hidden = s.host || busy;
     const leader = s.players.find((p) => p.host)?.name;
-    $("guest").textContent = `Aspetta: fa partire il gioco ${leader || "chi ha il telecomando"}, o il telecomando della TV.`;
-    $("pick").hidden = busy;
+    $("guest").textContent = `Tra poco si comincia: ${leader ? `il gioco lo fa partire ${leader}` : "si parte dal telecomando della TV"}.`;
+    $("pick").hidden = busy; $("lead").hidden = !busy;
+    $("next").classList.toggle("main", ["risposta", "autore", "mostra", "esito"].includes(s.phase));
     $("show").hidden = s.phase !== "round";
-    $("next").hidden = $("stop").hidden = !["domanda", "risposta"].includes(s.phase);
+    $("next").hidden = $("stop").hidden = !busy || s.phase === "round";
     $("show").textContent = "Svela l'impostore"; $("stop").textContent = "Interrompi la partita"; sure = {};
-    $("next").textContent = s.phase === "domanda" ? "Chiudi la domanda" : s.last ? "Vai alla classifica" : "Prossima domanda";
+    $("next").textContent = s.phase === "domanda" ? "Chiudi la domanda" : s.phase === "risposta" ? (s.last ? "Vai alla classifica" : "Prossima domanda")
+      : s.phase === "scrittura" ? "Chiudi le risposte" : s.phase === "sospetti" ? "Svela chi l'ha detto"
+      : s.phase === "autore" ? (s.last ? "Vai alla classifica" : "Avanti")
+      : s.phase === "passo" ? "Salta l'attesa" : s.phase === "voto" ? "Chiudi il voto"
+      : s.phase === "mostra" ? (s.shown < s.total ? "Scopri il passaggio dopo" : "Al voto")
+      : s.sheet + 1 < s.total ? "Prossimo foglio" : "Vai alla classifica";
     document.querySelectorAll("[data-game]").forEach((b) => b.classList.toggle("on", b.dataset.game === s.game));
     $("modes").replaceChildren(...Object.entries(game.modes).map(([id, [name]]) => {
       const b = document.createElement("button");
@@ -309,11 +577,171 @@
     $("times").hidden = s.game !== "crono";
     document.querySelectorAll("[data-time]").forEach((b) => b.classList.toggle("on", +b.dataset.time === s.time));
     $("modeinfo").textContent = game.modes[s.mode][1];
-    $("start").textContent = s.phase === "svelato" ? "Altro round" : s.phase === "fine" ? "Gioca ancora" : "Inizia";
-    $("start").disabled = present.length < s.min;
-    if (present.length < s.min) $("modeinfo").textContent += ` Servono almeno ${s.min} giocatori.`;
+    const missing = s.min - present.length;
+    $("start").textContent = missing > 0 ? `${missing === 1 ? "Manca ancora 1 giocatore" : `Mancano ancora ${missing} giocatori`}` : s.phase === "svelato" ? "Altro round" : s.phase === "fine" ? "Gioca ancora" : "Inizia";
+    $("start").disabled = missing > 0;
     showTime();
   }
+
+  // ---------- Scarabocchio ----------
+  // Si disegna qui: alla TV arrivano solo i tratti, in un foglio di 1000 x 1000.
+  const INKS = ["#111111", "#e03131", "#1971c2", "#2f9e44", "#f08c00"];
+  const SIDE = 1000, MAX_POINTS = 4000, MAX_STROKES = 300, FADE = 2500;
+  const tela = $("tela"), ctx = tela.getContext("2d");
+  let pad = { strokes: [], times: [], points: 0, color: 0, now: null, twist: null }, size = 0, scale = 1;
+
+  // I numeri arrivano già controllati dalla TV: interi tra 0 e 1000.
+  const paper = (strokes) => '<svg class="paper" viewBox="0 0 1000 1000">' + strokes.map((k) =>
+    `<polyline stroke="${INKS[k.c]}" points="${(k.p.length === 2 ? k.p.concat(k.p) : k.p).join(" ")}"/>`).join("") + "</svg>";
+
+  function line(k, alpha) {
+    const f = (size * scale) / SIDE, p = k.p;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = INKS[k.c];
+    ctx.lineWidth = 12 * f; ctx.lineCap = ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(p[0] * f, p[1] * f);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * f, p[i + 1] * f);
+    if (p.length === 2) ctx.lineTo(p[0] * f + 0.01, p[1] * f);
+    ctx.stroke();
+  }
+  function redraw() {
+    ctx.clearRect(0, 0, tela.width, tela.height);
+    const now = Date.now();
+    pad.strokes.forEach((k, i) => {
+      const age = k === pad.now ? 0 : now - pad.times[i];
+      if (pad.twist !== "svanisce") line(k, 1);
+      else if (age < FADE) line(k, 1 - age / FADE);
+    });
+    ctx.globalAlpha = 1;
+  }
+  function fit() {  // quadrato largo quanto la pagina, ma che lasci vedere colori e pulsanti sotto
+    const drawing = !!token && state?.phase === "passo" && !$("sdraw").hidden;
+    $("top").hidden = drawing;  // il titolo cede il posto al foglio
+    if (!drawing) return;
+    const next = Math.max(220, Math.min($("sdraw").clientWidth, innerHeight - tela.getBoundingClientRect().top - scrollY - 146));
+    if (next === size && scale === (devicePixelRatio || 1)) return;
+    size = next; scale = devicePixelRatio || 1;
+    tela.style.width = tela.style.height = size + "px";
+    tela.width = tela.height = Math.round(size * scale);
+    redraw();
+  }
+  addEventListener("resize", fit);
+  setInterval(() => { if (pad.twist === "svanisce" && !$("step").hidden && !$("sdraw").hidden) redraw(); }, 120);
+
+  const at = (e) => {
+    const r = tela.getBoundingClientRect(), clip = (n) => Math.max(0, Math.min(SIDE, Math.round((n * SIDE) / size)));
+    return [clip(e.clientX - r.left), clip(e.clientY - r.top)];
+  };
+  tela.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (pad.now || sending || pad.strokes.length >= MAX_STROKES || pad.points >= MAX_POINTS) return;
+    if (pad.twist === "unico" && pad.strokes.length) { say("Un solo tratto! Con Cancella ricominci."); return; }
+    tela.setPointerCapture?.(e.pointerId);
+    pad.now = { c: pad.color, p: at(e) };
+    pad.strokes.push(pad.now); pad.times.push(Date.now()); pad.points++;
+    redraw();
+  });
+  tela.addEventListener("pointermove", (e) => {
+    if (!pad.now) return;
+    e.preventDefault();
+    const p = pad.now.p, q = at(e);
+    if (Math.hypot(q[0] - p[p.length - 2], q[1] - p[p.length - 1]) < 5 || pad.points >= MAX_POINTS) return;
+    p.push(q[0], q[1]); pad.points++;
+    if (pad.twist === "svanisce") redraw(); else line({ c: pad.now.c, p: p.slice(-4) }, 1);
+  });
+  const lift = () => { if (pad.now) { pad.times[pad.strokes.length - 1] = Date.now(); pad.now = null; } };
+  for (const n of ["pointerup", "pointercancel"]) tela.addEventListener(n, lift);
+  tela.addEventListener("contextmenu", (e) => e.preventDefault());
+  $("inks").replaceChildren(...INKS.map((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.style.background = c; b.setAttribute("aria-label", "Colore " + (i + 1));
+    b.onclick = () => { pad.color = i; [...$("inks").children].forEach((o, j) => o.classList.toggle("on", j === i)); };
+    return b;
+  }));
+  $("undo").onclick = () => {
+    const k = pad.strokes.pop();
+    if (k) { pad.times.pop(); pad.points -= k.p.length / 2; pad.now = null; say(""); redraw(); }
+  };
+  $("wipe").onclick = () => { pad.strokes = []; pad.times = []; pad.points = 0; pad.now = null; say(""); redraw(); };
+
+  async function deliver(auto) {
+    const s = state;
+    if (!s || s.phase !== "passo" || s.waiting || s.sent || sending) return;
+    const value = { step: s.round };
+    if (s.kind === "disegna") value.strokes = pad.strokes.map(({ c, p }) => ({ c, p }));
+    else if (!(value.text = $("stext").value.replace(/\s+/g, " ").trim())) { if (!auto) say("Scrivi qualcosa."); return; }
+    sending = true;
+    try {
+      // Allo scadere la TV può aver già chiuso il passo: in quel caso non c'è niente da dire.
+      if (auto) { if (await call("/gioco/azione", { op: "rispondi", value })) await poll(); }
+      else await act({ op: "rispondi", value });
+    } finally { sending = false; }
+  }
+  $("sform").onsubmit = (e) => { e.preventDefault(); $("stext").blur(); deliver(false); };
+  $("give").onclick = () => deliver(false);
+
+  function renderStep(s) {
+    const open = !s.waiting && !s.sent, drawing = s.kind === "disegna";
+    $("stwist").hidden = !open || !s.twist;
+    $("stwist").textContent = TWISTS[s.twist] || "";
+    $("swrite").hidden = !open || drawing;
+    $("sdraw").hidden = !open || !drawing;
+    // Ciò che si ha in mano distingue anche lo stesso passo di due partite diverse.
+    const key = s.round + s.kind + JSON.stringify(s.ideas || s.prompt || "").slice(0, 300);
+    if (!open || stepKey === key) { fit(); return; }
+    stepKey = key;  // passo nuovo: foglio e campo da capo
+    pad = { strokes: [], times: [], points: 0, color: 0, now: null, twist: s.twist };
+    [...$("inks").children].forEach((o, j) => o.classList.toggle("on", j === 0));
+    $("stext").value = "";
+    if (drawing) $("sword").textContent = s.prompt.v;
+    else {
+      $("sask").textContent = s.round === 1 ? "Scrivi una frase: il prossimo dovrà disegnarla." : "Che cosa vedi?";
+      $("slabel").textContent = s.round === 1 ? "La tua frase, o tocca un'idea qui sotto" : "Secondo me è…";
+      $("sprompt").innerHTML = s.round === 1 ? "" : paper(s.prompt.v);
+      $("sideas").replaceChildren(...(s.ideas || []).map((t) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "idea"; b.textContent = t;
+        b.onclick = () => { $("stext").value = t; };
+        return b;
+      }));
+    }
+    size = 0;
+    fit();
+  }
+
+  function renderVote(s) {
+    $("vask").hidden = $("sentries").hidden = s.waiting || s.sent;
+    const key = s.sheet + JSON.stringify(s.entries || "").slice(0, 300);
+    if (s.waiting || s.sent || voteKey === key) return;
+    voteKey = key;
+    $("sentries").replaceChildren(...s.entries.map((e, i) => {
+      const b = document.createElement("button"), head = document.createElement("small");
+      b.type = "button"; b.disabled = i === s.mine;
+      head.append(avatar(e.by), e.by + (i === s.mine ? " (il tuo: non puoi votarlo)" : ""));
+      b.append(head);
+      if (e.k === "d") b.insertAdjacentHTML("beforeend", paper(e.v)); else b.append(e.v);
+      b.onclick = async () => {
+        [...$("sentries").children].forEach((o) => (o.disabled = true));
+        if (!await act({ op: "rispondi", value: { sheet: s.sheet, pick: i } })) voteKey = "";  // non registrato: si può riprovare
+      };
+      return b;
+    }));
+  }
+
+  // ---------- Chi l'ha detto? ----------
+  async function reply(auto) {
+    const s = state, text = $("ctext").value.replace(/\s+/g, " ").trim();
+    if (!s || s.phase !== "scrittura" || s.waiting || s.sent || sending) return;
+    if (!text) { if (!auto) say("Scrivi qualcosa."); return; }
+    sending = true;
+    try {
+      const value = { q: s.round, text };
+      if (auto) { if (await call("/gioco/azione", { op: "rispondi", value })) await poll(); }
+      else await act({ op: "rispondi", value });
+    } finally { sending = false; }
+  }
+  $("cform").onsubmit = (e) => { e.preventDefault(); $("ctext").blur(); reply(false); };
 
   let busy = false, lost = false;
   async function poll() {
@@ -322,11 +750,11 @@
     const r = await call("/gioco/stato");
     busy = false;
     if (r?.ok) { state = r; render(); if (lost) say(""); lost = false; }
-    else if (!r) { lost = true; say("La TV non risponde: riprovo…"); }
-    else if (r.gone) say("La partita è finita. Per giocare ancora inquadra il codice sulla TV.");
+    else if (!r) { lost = true; say("La TV non risponde: riprovo…", true); }
+    else if (r.gone) say(OVER, true);
   }
   // Con il tempo che scorre si chiede più spesso: la risposta giusta deve comparire subito.
-  (function loop() { setTimeout(loop, state?.phase === "domanda" ? 1000 : 1500); poll(); })();
+  (function loop() { setTimeout(loop, ["domanda", "passo", "voto", "scrittura", "sospetti", "autore"].includes(state?.phase) ? 1000 : 1500); poll(); })();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 
   async function answer(value) {
@@ -349,10 +777,22 @@
     poll();
   };
   $("open").href = `tvboxeight://gioco?a=${location.hostname}&c=${code}`;
-  document.querySelectorAll("[data-game]").forEach((b) => b.onclick = () => act({ op: "gioco", game: b.dataset.game }));
+  $("games").replaceChildren(...Object.entries(GAMES).map(([id, g]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.game = id; b.style.setProperty("--g", g.color);
+    b.innerHTML = icon(id); b.append(g.name);
+    b.onclick = () => act({ op: "gioco", game: id });
+    return b;
+  }));
   document.querySelectorAll("[data-time]").forEach((b) => b.onclick = () => act({ op: "tempo", time: b.dataset.time }));
   $("start").onclick = () => act({ op: "avvia" });
-  $("next").onclick = () => act({ op: "avanti" });
+  $("next").onclick = () => {
+    // A Scarabocchio saltare l'attesa toglie il turno a chi non ha finito: due tocchi, come sotto.
+    if (["passo", "voto"].includes(state?.phase) && Date.now() - (sure.next || 0) > 4000) {
+      sure.next = Date.now(); $("next").textContent = "Sicuro? Tocca di nuovo"; return;
+    }
+    act({ op: "avanti" });
+  };
   // Due tocchi: uno per sbaglio rovinerebbe il round o la partita.
   const twice = (id, op) => {
     $(id).onclick = () => {

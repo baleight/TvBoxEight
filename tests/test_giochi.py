@@ -1,4 +1,4 @@
-"""Prove del gioco Impostore: python -m unittest discover tests
+"""Prove dei giochi: python -m unittest discover tests
 
 Girano anche al computer: al posto di mpv e del telecomando virtuale ci sono due finti.
 """
@@ -401,6 +401,338 @@ class CronoMania(unittest.TestCase):
         for text, year in events:
             self.assertTrue(text and text.strip() == text)
             self.assertTrue(1 <= year <= time.localtime().tm_year, text)
+
+
+PHRASES = [f"Frase {i}" for i in range(30)]
+FACE = [{"c": 1, "p": [1, 2, 3.6, 2000, -5, 7]}, {"c": 99, "p": [5, 5]}, "x", {"p": [1, float("nan")]}, {"c": 2, "p": [9]}]
+
+
+def scarabocchio(players=4, mode="classico"):
+    """Partita di Scarabocchio appena iniziata: (partita, orologio, gettoni)."""
+    clock = Clock()
+    g = giochi.Sala(WORDS, clock, active=None, phrases=PHRASES)
+    code = g.open()
+    tokens = [g.join({"code": code, "name": f"G{i}"})["token"] for i in range(players)]
+    g.action(giochi.TV, {"op": "gioco", "game": "scarabocchio"})
+    g.action(giochi.TV, {"op": "avvia", "mode": mode})
+    return g, clock, tokens
+
+
+def deliver(g, token):
+    """Consegna ciò che il passo chiede: una frase o un disegno."""
+    s = g.player_state(token)
+    value = {"step": s["round"], "strokes": FACE} if s["kind"] == "disegna" else {"step": s["round"], "text": f"{s['name']} al passo {s['round']}"}
+    g.action(token, {"op": "rispondi", "value": value})
+
+
+class ScarabocchioGame(unittest.TestCase):
+    def test_players_needed(self):
+        for players, ok in ((2, False), (3, True), (6, True), (7, False)):
+            clock = Clock()
+            g = giochi.Sala(WORDS, clock, active=None, phrases=PHRASES)
+            code = g.open()
+            for i in range(players):
+                g.join({"code": code, "name": f"G{i}"})
+            g.action(giochi.TV, {"op": "gioco", "game": "scarabocchio"})
+            if ok:
+                g.action(giochi.TV, {"op": "avvia"})
+                self.assertEqual(g.tv_state()["phase"], "passo")
+            else:
+                with self.assertRaises(giochi.Refused):
+                    g.action(giochi.TV, {"op": "avvia"})
+
+    def test_whole_game(self):
+        for players in (3, 4, 5, 6):
+            g, _, tokens = scarabocchio(players)
+            for step in range(1, players + 1):
+                tv = g.tv_state()
+                kind = "scrivi" if step == 1 else "disegna" if step % 2 == 0 else "indovina"
+                self.assertEqual((tv["phase"], tv["round"], tv["total"], tv["kind"], tv["twist"]), ("passo", step, players, kind, None))
+                self.assertNotIn("entries", tv)
+                for t in tokens:
+                    s = g.player_state(t)
+                    self.assertFalse(s["sent"])
+                    if step == 1:
+                        self.assertEqual(len(s["ideas"]), 3)
+                    else:  # ha in mano ciò che ha fatto il vicino: un disegno da descrivere o una frase da disegnare
+                        self.assertEqual(s["prompt"]["k"], "t" if kind == "disegna" else "d")
+                        self.assertNotIn(s["name"], str(s["prompt"]["v"]))
+                    deliver(g, t)
+            for sheet in range(players):
+                for shown in range(1, players + 1):
+                    tv = g.tv_state()
+                    self.assertEqual((tv["phase"], tv["sheet"], tv["shown"], len(tv["entries"])), ("mostra", sheet, shown, shown))
+                    self.assertNotIn("entries", g.player_state(tokens[0]))
+                    g.action(giochi.TV, {"op": "avanti"})
+                tv = g.tv_state()
+                self.assertEqual(tv["phase"], "voto")
+                # ogni giocatore compare una volta per foglio, frasi e disegni si alternano
+                self.assertEqual(sorted(e["by"] for e in tv["entries"]), sorted(p["name"] for p in tv["players"]))
+                self.assertEqual([e["k"] for e in tv["entries"]], ["t" if i % 2 == 0 else "d" for i in range(players)])
+                self.assertEqual(tv["entries"][0]["by"], tv["owner"])
+                for e in tv["entries"]:
+                    if e["k"] == "d":  # disegni ripuliti: solo interi dentro il foglio
+                        self.assertEqual(e["v"], [{"c": 1, "p": [1, 2, 4, 1000, 0, 7]}, {"c": 0, "p": [5, 5]}])
+                for t in tokens:
+                    s = g.player_state(t)
+                    self.assertEqual(s["entries"][s["mine"]]["by"], s["name"])
+                    other = (s["mine"] + 1) % players
+                    for bad in ({"sheet": sheet, "pick": s["mine"]}, {"sheet": sheet + 1, "pick": other}, {"sheet": sheet, "pick": players}, 3):
+                        with self.assertRaises(giochi.Refused):
+                            g.action(t, {"op": "rispondi", "value": bad})
+                    g.action(t, {"op": "rispondi", "value": {"sheet": sheet, "pick": other}})
+                tv = g.tv_state()  # tutti hanno votato: non si aspetta il tempo
+                self.assertEqual((tv["phase"], sum(tv["votes"])), ("esito", players))
+                g.action(giochi.TV, {"op": "avanti"})
+            tv = g.tv_state()
+            self.assertEqual((tv["phase"], sum(p["score"] for p in tv["players"])), ("fine", players * players))
+            g.action(giochi.TV, {"op": "avvia"})
+            self.assertEqual((g.tv_state()["phase"], scores(g)), ("passo", [0] * players))
+
+    def test_answers(self):
+        g, _, tokens = scarabocchio(3)
+        for bad in ({"step": 1, "text": "  \n "}, {"step": 2, "text": "tardi"}, {"step": 1, "strokes": FACE}, "frase", None):
+            with self.assertRaises(giochi.Refused):
+                g.action(tokens[0], {"op": "rispondi", "value": bad})
+        g.action(tokens[0], {"op": "rispondi", "value": {"step": 1, "text": " <b>ciao</b>\n\u202e mondo " + "x" * 90}})
+        with self.assertRaises(giochi.Refused):
+            g.action(tokens[0], {"op": "rispondi", "value": {"step": 1, "text": "bis"}})
+        self.assertEqual(g.tv_state()["done"], [g.player_state(tokens[0])["name"]])
+        self.assertTrue(g.player_state(tokens[0])["sent"])
+        text = next(sh[0]["v"] for sh in g.g.sheets if sh[0])
+        self.assertTrue(text.startswith("<b>ciao</b> mondo x") and len(text) == 60, text)
+
+    def test_time_runs_out(self):
+        g, clock, tokens = scarabocchio(3)
+        deliver(g, tokens[0])
+        clock.now += 60 + giochi.Scarabocchio.GRACE - 0.5   # allo scadere i telefoni consegnano da soli
+        self.assertEqual((g.tv_state()["round"], g.tv_state()["left"]), (1, 0))
+        deliver(g, tokens[1])
+        clock.now += 1
+        tv = g.tv_state()
+        self.assertEqual((tv["round"], tv["kind"], tv["left"]), (2, "disegna", 75))
+        with self.assertRaises(giochi.Refused):
+            g.action(tokens[2], {"op": "rispondi", "value": {"step": 1, "text": "tardi"}})
+        prompts = [g.player_state(t)["prompt"]["v"] for t in tokens]
+        self.assertEqual(sum(p in PHRASES for p in prompts), 1)  # a chi non ha scritto tocca una delle sue idee
+        clock.now += 75 + giochi.Scarabocchio.GRACE  # nessuno disegna: fogli bianchi
+        self.assertEqual(g.tv_state()["kind"], "indovina")
+        self.assertEqual(g.player_state(tokens[0])["prompt"], {"k": "d", "v": []})
+        g.action(giochi.TV, {"op": "avanti"})  # il capo salta l'attesa: resta la frase di prima
+        tv = g.tv_state()
+        self.assertEqual((tv["phase"], [e["auto"] for e in tv["entries"]]), ("mostra", [tv["entries"][0]["auto"]]))
+        for _ in range(3):
+            g.action(giochi.TV, {"op": "avanti"})
+        tv = g.tv_state()
+        self.assertEqual((tv["phase"], tv["left"], tv["entries"][0]["v"], tv["entries"][2]["auto"]), ("voto", 40, tv["entries"][2]["v"], True))
+        clock.now += 40 + giochi.Scarabocchio.GRACE
+        self.assertEqual((g.tv_state()["phase"], g.tv_state()["votes"]), ("esito", [0, 0, 0]))
+
+    def test_twists(self):
+        g, _, _ = scarabocchio(6, "imprevisti")
+        twists = g.g.twists
+        self.assertEqual([t is None for t in twists], [True, False] * 3)
+        self.assertEqual(len({t for t in twists if t}), 3)
+        self.assertTrue(all(t in giochi.Scarabocchio.TWISTS for t in twists if t))
+        for _ in range(40):  # tempo dimezzato
+            g, _, tokens = scarabocchio(3, "imprevisti")
+            for t in tokens:
+                deliver(g, t)
+            tv = g.tv_state()
+            self.assertEqual(tv["time"], 37 if tv["twist"] == "meta" else 75)
+
+    def test_leaving_and_late_players(self):
+        g, clock, tokens = scarabocchio(4)
+        code = g.current_code()
+        late = g.join({"code": code, "name": "Tardi"})["token"]
+        self.assertEqual(g.player_state(late)["waiting"], True)
+        with self.assertRaises(giochi.Refused):
+            g.action(late, {"op": "rispondi", "value": {"step": 1, "text": "ciao"}})
+        for t in tokens[:3]:
+            deliver(g, t)
+        self.assertEqual(g.tv_state()["round"], 1)
+        g.action(tokens[3], {"op": "esci"})  # chi esce non si aspetta
+        self.assertEqual(g.tv_state()["round"], 2)
+        for step in range(3):
+            for t in tokens[:3]:
+                deliver(g, t)
+        for _ in range(4):
+            g.action(giochi.TV, {"op": "avanti"})
+        tv = g.tv_state()
+        self.assertEqual((tv["phase"], sorted(e["by"] for e in tv["entries"])), ("voto", ["G0", "G1", "G2", "G3"]))
+        for t in tokens[:3]:
+            s = g.player_state(t)
+            gone = next(i for i, e in enumerate(s["entries"]) if e["by"] == "G3")
+            g.action(t, {"op": "rispondi", "value": {"sheet": 0, "pick": gone}})
+        self.assertEqual((g.tv_state()["phase"], scores(g)), ("esito", [0, 0, 0, 0]))  # i punti di chi è uscito si perdono
+        g.action(giochi.TV, {"op": "lobby"})
+        self.assertEqual(g.tv_state()["phase"], "attesa")
+        with self.assertRaises(giochi.Refused):
+            g.action(giochi.TV, {"op": "avanti"})
+
+    def test_phrases_file(self):
+        phrases = giochi.load_phrases()
+        self.assertGreaterEqual(len(phrases), 3 * giochi.Scarabocchio.MAX)
+        self.assertEqual(len(set(phrases)), len(phrases))
+        for text in phrases:
+            self.assertTrue(text and text.strip() == text and len(text) <= giochi.Scarabocchio.TEXT, text)
+
+
+ASKS = [f"Domanda {i}?" for i in range(8)]
+
+
+def chi(players=4, mode="breve"):
+    """Partita di "Chi l'ha detto?" con la prima domanda fatta: (partita, orologio, gettoni)."""
+    clock = Clock()
+    g = giochi.Sala(WORDS, clock, active=None, questions=ASKS)
+    code = g.open()
+    tokens = [g.join({"code": code, "name": f"G{i}"})["token"] for i in range(players)]
+    g.action(giochi.TV, {"op": "gioco", "game": "chi"})
+    g.action(giochi.TV, {"op": "avvia", "mode": mode})
+    return g, clock, tokens
+
+
+def write_all(g, tokens):
+    for i, t in enumerate(tokens):
+        g.action(t, {"op": "rispondi", "value": {"q": g.tv_state()["round"], "text": f"risposta di G{i}"}})
+
+
+class ChiLHaDettoGame(unittest.TestCase):
+    def test_writing(self):
+        g, _, tokens = chi()
+        tv = g.tv_state()
+        self.assertEqual((tv["game"], tv["phase"], tv["round"], tv["total"], tv["left"], tv["asked"]), ("chi", "scrittura", 1, 3, 60, 4))
+        self.assertIn(tv["question"], ASKS)
+        for bad in ({"q": 1, "text": "   "}, {"q": 2, "text": "tardi"}, "ciao", None):
+            with self.assertRaises(giochi.Refused):
+                g.action(tokens[0], {"op": "rispondi", "value": bad})
+        g.action(tokens[0], {"op": "rispondi", "value": {"q": 1, "text": " <i>mare</i>\n e sole " + "x" * 90}})
+        with self.assertRaises(giochi.Refused):
+            g.action(tokens[0], {"op": "rispondi", "value": {"q": 1, "text": "bis"}})
+        self.assertEqual((g.tv_state()["answered"], g.player_state(tokens[0])["sent"], g.player_state(tokens[1])["sent"]), (1, True, False))
+        self.assertNotIn("text", g.tv_state())  # le risposte restano segrete finché si scrive
+        self.assertEqual(len(g.g.answers[tokens[0]]), 60)
+
+    def test_guessing_and_points(self):
+        g, _, tokens = chi()
+        write_all(g, tokens)  # tutti hanno risposto: non si aspetta il tempo
+        seen = []
+        for n in range(1, 5):
+            tv = g.tv_state()
+            self.assertEqual((tv["phase"], tv["n"], tv["of"], tv["left"], tv["asked"]), ("sospetti", n, 4, 20, 3))
+            self.assertNotIn("author", tv)
+            self.assertEqual(sorted(tv["names"]), ["G0", "G1", "G2", "G3"])
+            author = int(tv["text"][-1])
+            seen.append(author)
+            before = scores(g)
+            self.assertEqual([g.player_state(t)["mine"] for t in tokens], [i == author for i in range(4)])
+            voters = [i for i in range(4) if i != author]
+            with self.assertRaises(giochi.Refused):  # l'autore non vota
+                g.action(tokens[author], {"op": "rispondi", "value": {"n": n - 1, "name": f"G{voters[0]}"}})
+            for bad in ({"n": n - 1, "name": f"G{voters[0]}"}, {"n": n - 1, "name": "Nessuno"}, {"n": n, "name": f"G{author}"}, "G1"):
+                with self.assertRaises(giochi.Refused):  # se stessi, uno che non c'è, la risposta di prima
+                    g.action(tokens[voters[0]], {"op": "rispondi", "value": bad})
+            g.action(tokens[voters[0]], {"op": "rispondi", "value": {"n": n - 1, "name": f"G{author}"}})  # indovina
+            with self.assertRaises(giochi.Refused):
+                g.action(tokens[voters[0]], {"op": "rispondi", "value": {"n": n - 1, "name": f"G{author}"}})
+            wrong = f"G{voters[2]}"
+            g.action(tokens[voters[1]], {"op": "rispondi", "value": {"n": n - 1, "name": wrong}})  # sbaglia
+            self.assertEqual((g.tv_state()["phase"], g.tv_state()["answered"]), ("sospetti", 2))
+            g.action(giochi.TV, {"op": "avanti"})  # il terzo non vota
+            tv = g.tv_state()
+            self.assertEqual((tv["phase"], tv["author"], tv["last"]), ("autore", f"G{author}", False))
+            gained = [a - b for a, b in zip(scores(g), before)]
+            expected = [0] * 4
+            expected[voters[0]], expected[author] = 1, 1  # 1 a chi indovina, 1 all'autore per chi ha sbagliato
+            self.assertEqual(gained, expected)
+            results = {r["name"]: (r["answer"], r["points"]) for r in tv["results"]}
+            self.assertEqual(results, {f"G{author}": ("autore", 1), f"G{voters[0]}": (f"G{author}", 1),
+                                       f"G{voters[1]}": (wrong, 0), f"G{voters[2]}": (None, 0)})
+            self.assertEqual((g.player_state(tokens[voters[0]])["points"], g.player_state(tokens[voters[0]])["guess"]), (1, f"G{author}"))
+            g.action(giochi.TV, {"op": "avanti"})
+        self.assertEqual(sorted(seen), [0, 1, 2, 3])  # ogni risposta esce una volta
+        tv = g.tv_state()
+        self.assertEqual((tv["phase"], tv["round"]), ("scrittura", 2))
+
+    def test_whole_game_and_time(self):
+        for mode, total in (("breve", 3), ("lunga", 6)):
+            g, clock, tokens = chi(3, mode)
+            asked = set()
+            for q in range(1, total + 1):
+                tv = g.tv_state()
+                if q == 2:  # nessun telefono si fa sentire: la domanda aspetta comunque il suo tempo
+                    self.assertEqual((tv["phase"], tv["round"], tv["asked"]), ("scrittura", 2, 0))
+                    g.action(giochi.TV, {"op": "lobby"})
+                    for t in tokens:
+                        g.player_state(t)
+                    g.action(giochi.TV, {"op": "avvia"})
+                    self.assertEqual(scores(g), [0, 0, 0])
+                    return self.play(g, clock, tokens, total)
+                self.assertEqual((tv["phase"], tv["round"], tv["total"]), ("scrittura", q, total))
+                asked.add(tv["question"])
+                write_all(g, tokens[:2])
+                clock.now += 60 + giochi.ChiLHaDetto.GRACE - 0.5  # allo scadere i telefoni inviano da soli
+                self.assertEqual(g.tv_state()["phase"], "scrittura")
+                clock.now += 1
+                for n in range(1, 3):  # due risposte: il terzo non ha scritto
+                    tv = g.tv_state()
+                    self.assertEqual((tv["phase"], tv["n"], tv["of"], tv["asked"]), ("sospetti", n, 2, 2))
+                    clock.now += 20
+                    tv = g.tv_state()
+                    self.assertEqual((tv["phase"], tv["last"]), ("autore", q == total and n == 2))
+                    clock.now += giochi.ChiLHaDetto.PAUSE
+            self.assertEqual((g.tv_state()["phase"], len(asked), scores(g)), ("fine", total, [0, 0, 0]))
+
+    def play(self, g, clock, tokens, total):
+        """Partita intera con i telefoni svegli: due rispondono, nessuno indovina."""
+        for q in range(1, total + 1):
+            self.assertEqual((g.tv_state()["phase"], g.tv_state()["round"]), ("scrittura", q))
+            write_all(g, tokens[:2])
+            for step in (30, 30 + giochi.ChiLHaDetto.GRACE):
+                clock.now += step
+                for t in tokens:
+                    g.player_state(t)
+            for n in range(1, 3):
+                self.assertEqual((g.tv_state()["phase"], g.tv_state()["n"], g.tv_state()["asked"]), ("sospetti", n, 2))
+                clock.now += 20
+                for t in tokens:
+                    g.player_state(t)
+                self.assertEqual(g.tv_state()["last"], q == total and n == 2)
+                clock.now += giochi.ChiLHaDetto.PAUSE
+                for t in tokens:
+                    g.player_state(t)
+        self.assertEqual((g.tv_state()["phase"], scores(g)), ("fine", [0, 0, 0]))
+
+    def test_too_few_answers_and_many_players(self):
+        g, clock, tokens = chi(3)
+        write_all(g, tokens[:1])
+        g.action(giochi.TV, {"op": "avanti"})  # una risposta sola: niente da indovinare
+        self.assertEqual((g.tv_state()["phase"], g.tv_state()["round"]), ("scrittura", 2))
+        g, _, tokens = chi(10)
+        write_all(g, tokens)
+        self.assertEqual((g.tv_state()["of"], g.tv_state()["asked"]), (giochi.ChiLHaDetto.SHOWN, 9))
+
+    def test_leaving_and_late_players(self):
+        g, _, tokens = chi(4)
+        late = g.join({"code": g.current_code(), "name": "Tardi"})["token"]
+        self.assertTrue(g.player_state(late)["waiting"])
+        with self.assertRaises(giochi.Refused):
+            g.action(late, {"op": "rispondi", "value": {"q": 1, "text": "ciao"}})
+        write_all(g, tokens[:3])
+        self.assertEqual(g.tv_state()["phase"], "scrittura")
+        g.action(tokens[3], {"op": "esci"})  # chi esce non si aspetta
+        tv = g.tv_state()
+        self.assertEqual((tv["phase"], tv["of"], tv["asked"]), ("sospetti", 3, 2))
+        g.action(giochi.TV, {"op": "lobby"})
+        with self.assertRaises(giochi.Refused):
+            g.action(giochi.TV, {"op": "avanti"})
+
+    def test_questions_file(self):
+        questions = giochi.load_questions()
+        self.assertGreaterEqual(len(questions), 40)
+        self.assertEqual(len(set(questions)), len(questions))
+        for text in questions:
+            self.assertTrue(text.strip() == text and text.endswith("?"), text)
 
 
 class Awake(unittest.TestCase):

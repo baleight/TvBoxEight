@@ -40,7 +40,13 @@
     poweroff: '<path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/>',
     erase: '<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/>',
     skip: '<path d="M5 5l10 7-10 7zM19 5v14"/>',
+    media: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10.5 11v5l4-2.5z"/>',
     games: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
+    youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9v6l5-3z"/>',
+    impostore: '<path d="M3 11h18M6 11l2-6h8l2 6"/><circle cx="7.5" cy="16" r="3"/><circle cx="16.5" cy="16" r="3"/><path d="M10.5 16h3"/>',
+    crono: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+    scarabocchio: '<path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4M13 21h8"/>',
+    chi: '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M9.8 8.7a2.3 2.3 0 1 1 3.4 2c-.8.4-1.2.8-1.2 1.6M12 14.4h.01"/>',
     warn: '<path d="M12 4L2.5 20h19zM12 10v4.5M12 17.5h.01"/>',
   };
   const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${PATHS[name] || ""}</svg>`;

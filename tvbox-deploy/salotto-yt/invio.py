@@ -251,7 +251,7 @@ class Invio:
         elif op != "stato":
             data = {"op": op, "mode": mode or None, "game": game, "time": time}
             if self.game.action(giochi.TV, data) is None:
-                raise Refused("la partita è chiusa: riapri Giochi dal menu")
+                raise Refused("la partita è chiusa: riapri il gioco dal menu")
         state = self.game.tv_state()
         with self.lock:
             return {**state, **self.game_qr} if state["open"] else state
@@ -260,7 +260,7 @@ class Invio:
         """Per l'app di un telefono abbinato: entra nella partita senza inquadrare il QR."""
         code = self.game.current_code()
         if not code:
-            raise Refused('sulla TV apri il menu e premi "Giochi"')
+            raise Refused('sulla TV apri il menu e scegli un gioco')
         return {"ok": True, "code": code}
 
     # ---- riproduzione
@@ -448,7 +448,8 @@ def make_handler(inv):
                     return self.send(404, {"ok": False, "error": "non trovato"})
                 if not inv.known(self.headers.get("Authorization")):
                     return self.send(401, {"ok": False, "error": "telefono non abbinato"})
-            limit = 2 << 20 if self.path == "/file" else 32 << 10
+            # /gioco/azione porta anche i disegni di Scarabocchio: qualche decina di kB
+            limit = 2 << 20 if self.path == "/file" else 128 << 10 if self.path == "/gioco/azione" else 32 << 10
             try:
                 size = int(self.headers.get("Content-Length") or -1)
                 if not 0 <= size <= limit:
